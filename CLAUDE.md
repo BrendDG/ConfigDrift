@@ -326,7 +326,7 @@ Engels in functienamen, parameternamen, variabelen en hashtablesleutels. Nederla
 
 ## MVP tegenover extra's
 
-Dit is overgenomen uit het goedgekeurde voorstel en wijkt daar niet van af. Bouw **niets** uit de extra's tot het MVP volledig werkt en getest is.
+Dit is overgenomen uit het goedgekeurde voorstel en wijkt daar niet van af. Bouw **niets** uit de extra's tot het MVP volledig werkt en getest is, met één uitzondering: de CI-pijplijn (extra 1 hieronder) is de enige extra die vóór het MVP gebouwd wordt, in stap 3. De reden is dat ze vanaf dan bij elke push alle tests draait en zo de kwaliteit van alle volgende stappen bewaakt; achteraf gebouwd zou ze die bescherming net missen.
 
 MVP, de acht punten uit het voorstel:
 
