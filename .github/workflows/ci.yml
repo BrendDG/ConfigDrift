@@ -1,0 +1,41 @@
+# CI-pijplijn van ConfigDrift.
+# Deze workflow bevat bewust geen eigen logica: ze haalt de code op, installeert Pester 5
+# en roept build.ps1 aan. Zo doet de pijplijn exact hetzelfde als ./build.ps1 -Task CI lokaal.
+name: CI
+
+# Bij elke push en elke pull request, op alle branches, dus ook op dev.
+on:
+  push:
+  pull_request:
+
+# De workflow hoeft de repo enkel te lezen.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Windows en niet Linux: Pester kan een commando enkel nabootsen als het bestaat,
+    # en de plugins gebruiken Windows-cmdlets.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+
+      - name: Pester 5 installeren
+        run: Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+
+      - name: Manifest controleren en tests draaien
+        run: ./build.ps1 -Task CI
+
+      # Ook bij een rode build, zodat je kan nakijken wat er misging.
+      - name: Testresultaten opladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testresultaten
+          path: TestResults/
+          if-no-files-found: warn
