@@ -1,0 +1,36 @@
+# Logbestanden: bevatten servernamen en foutmeldingen die niet in de repo horen
+*.log
+logs/
+
+# Uitvoer van Pester en build.ps1: wordt bij elke testrun opnieuw gemaakt
+testResults*.xml
+coverage*.xml
+TestResults/
+out/
+
+# Alles wat geheimen kan bevatten
+# Export-Clixml bewaart credentials als .xml of .clixml
+*.clixml
+*.cred
+*.credential
+*.secret
+*.secrets
+secrets/
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Lokale instellingen van editors en hulpmiddelen
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.claude/settings.local.json
+
+# Bestanden die Windows zelf aanmaakt
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
