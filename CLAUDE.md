@@ -141,7 +141,7 @@ Publiek:
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
@@ -320,7 +320,7 @@ Engels in functienamen, parameternamen, variabelen en hashtablesleutels. Nederla
 ### Uitvoer en meldingen
 
 - Functies geven **objecten** terug, nooit opgemaakte tekst. Opmaken doet de gebruiker met `Format-Table` of `Export-Csv`.
-- Logging loopt altijd via `Write-ConfigDriftLog`. Geen `Write-Host`, en geen `Write-Output` om iets te melden. `Write-ConfigDriftLog` schrijft naar het logbestand én naar het scherm, en is de enige functie die de meldingsstromen van PowerShell gebruikt: `Info` via `Write-Information`, `Warning` via `Write-Warning`, `Error` via `Write-Error` als niet-afbrekende fout. Zo kan de gebruiker de meldingen met de gewone PowerShell-mechanismen tonen, verbergen of opvangen. Uitzondering: de functies die op de server draaien loggen niet, zie het plugincontract.
+- Logging loopt altijd via `Write-ConfigDriftLog`. Geen `Write-Host`, en geen `Write-Output` om iets te melden. `Write-ConfigDriftLog` schrijft naar het logbestand én naar het scherm, en is de enige functie die de meldingsstromen van PowerShell gebruikt: `Info` via `Write-Verbose`, `Warning` via `Write-Warning`, `Error` via `Write-Error` als niet-afbrekende fout. Zo kan de gebruiker de meldingen met de gewone PowerShell-mechanismen tonen, verbergen of opvangen. Uitzondering: de functies die op de server draaien loggen niet, zie het plugincontract.
 - Een fout die het verder werken onmogelijk maakt, gooi je met `throw` en een melding die zegt wat en waar. Alles wat opgevangen kan worden, wordt gelogd en de uitvoering gaat door.
 - Hashtablesleutels in configuratiebestanden en in bevindingen zijn PascalCase, zoals `ComputerName` en `DesiredValue`.
 
