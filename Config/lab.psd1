@@ -1,0 +1,104 @@
+# Voorbeeldconfiguratie van ConfigDrift: de gewenste toestand van het testlab.
+#
+# Dit bestand bevat enkel data, geen code: PowerShell leest het in zonder iets uit te voeren.
+# Zet hier NOOIT een wachtwoord in. Credentials geef je mee bij het uitvoeren.
+#
+# Controleren of het bestand klopt:  Test-ConfigDriftConfiguration -Path ./Config/lab.psd1
+@{
+    # ---- Meta (optioneel): beschrijving voor de lezer ------------------------------------
+    Meta = @{
+        Name        = 'Labserverpark'
+        Description = 'Drie servers: twee webservers en een fileserver'
+    }
+
+    # ---- Logging (optioneel): waar de logregels heen gaan --------------------------------
+    # MinimumLevel is het laagste niveau dat nog gelogd wordt: Info, Warning of Error.
+    Logging = @{
+        Path         = 'C:\ConfigDrift\logs\configdrift.log'
+        MinimumLevel = 'Info'
+    }
+
+    # ---- Comparison (verplicht): vergelijkingsmodus per type -----------------------------
+    # Lenient: enkel wat in dit bestand staat, wordt gecontroleerd.
+    # Strict:  wat op de server staat maar niet in dit bestand, telt ook als afwijking.
+    Comparison = @{
+        Service  = 'Lenient'    # op elke server draaien services die hier niet beschreven zijn
+        Registry = 'Lenient'
+        Firewall = 'Strict'     # een onverwachte open poort is een veiligheidsrisico
+        Software = 'Strict'     # ook met de hand geïnstalleerde software moet opvallen
+    }
+
+    # ---- Protected (optioneel): instellingen die nooit gecorrigeerd worden ---------------
+    # Elke sleutel heeft de vorm Type:Id. De WinRM-regel staat erin omdat een correctie op die
+    # regel de verbinding met de server zou verbreken.
+    Protected = @(
+        'Firewall:WINRM-HTTP-In-TCP'
+    )
+
+    # ---- Hosts (verplicht): de servers en hun rollen -------------------------------------
+    # Elke rol moet hieronder in het blok Roles bestaan.
+    Hosts = @(
+        @{ Name = 'web1';  Roles = @('WebServer') }
+        @{ Name = 'web2';  Roles = @('WebServer') }
+        @{ Name = 'file1'; Roles = @('FileServer') }
+    )
+
+    # ---- Baseline (verplicht): geldt voor elke server ------------------------------------
+    # Per type een lijst instellingen. Elke instelling mag ook deze velden hebben:
+    #   Severity   Low, Medium, High of Critical; overschrijft het standaard ernstniveau
+    #   DependsOn  sleutels (Type:Id) van instellingen die eerst in orde moeten zijn
+    Baseline = @{
+        Service = @(
+            @{ Name = 'W32Time'; Status = 'Running'; StartType = 'Automatic'; Severity = 'High' }
+        )
+
+        # Enkel HKLM: HKCU zou op afstand het profiel van het verbindingsaccount aanspreken.
+        Registry = @(
+            @{ Path = 'HKLM:\SOFTWARE\Contoso'; Name = 'Environment'; Value = 'Prod'; ValueType = 'String' }
+        )
+
+        # Software: twee bronnen, elk voor waar ze sterk in is.
+        #
+        # - Het REGISTER bepaalt of software aanwezig is. Daar staat alles in, ook wat iemand
+        #   met de hand geïnstalleerd heeft.
+        # - CHOCOLATEY bepaalt de versie van de pakketten die wij zelf beheren.
+        #
+        # Versies uit beide bronnen worden nooit met elkaar vergeleken, want ze schrijven
+        # dezelfde versie anders: Chocolatey zegt 26.6.0, het register zegt 26.06.
+        #
+        # Velden:
+        #   Name          de pakketnaam zoals Chocolatey die kent
+        #   RegistryName  optioneel: de naam in het register, jokertekens toegelaten. Nodig als
+        #                 die verschilt van Name. 7zip heet er "7-Zip 26.06 (x64)"; met het
+        #                 patroon "7-Zip*" blijft dat ook na een update kloppen.
+        #                 Ontbreekt het veld, dan wordt Name gebruikt.
+        #   Version       optioneel: de gewenste versie, in de schrijfwijze van Chocolatey
+        Software = @(
+            @{ Name = '7zip'; RegistryName = '7-Zip*'; Version = '26.6.0' }
+        )
+
+        Firewall = @()
+    }
+
+    # ---- Roles (verplicht): komen bovenop de basis ---------------------------------------
+    # Een rol mag instellingen toevoegen en waarden uit de basis overschrijven.
+    Roles = @{
+        WebServer = @{
+            Service = @(
+                @{ Name = 'W3SVC'; Status = 'Running'; StartType = 'Automatic'; Severity = 'Critical' }
+            )
+            Firewall = @(
+                @{ Name = 'HTTP-In'; LocalPort = 80; Protocol = 'TCP'; Direction = 'Inbound'; Action = 'Allow' }
+            )
+            Software = @(
+                @{ Name = 'git'; DependsOn = @('Software:7zip') }
+            )
+        }
+
+        FileServer = @{
+            Service = @(
+                @{ Name = 'LanmanServer'; Status = 'Running'; StartType = 'Automatic' }
+            )
+        }
+    }
+}
