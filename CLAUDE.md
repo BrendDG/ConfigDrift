@@ -115,6 +115,7 @@ De hoofdmap van de repo bevat de modulemap `ConfigDrift/` en daarnaast alles wat
       Firewall/
       Software/
   Tests/                      # spiegelt de structuur van ConfigDrift/
+    Fixtures/                 # configuratiebestanden die enkel voor de tests dienen
   Config/                     # voorbeeldconfiguraties (.psd1)
   Docs/
     logboek.md
@@ -141,7 +142,7 @@ Publiek:
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
