@@ -81,7 +81,9 @@
     }
 
     # ---- Roles (verplicht): komen bovenop de basis ---------------------------------------
-    # Een rol mag instellingen toevoegen en waarden uit de basis overschrijven.
+    # Een rol mag instellingen toevoegen en instellingen uit de basis overschrijven. Overschrijven
+    # vervangt de hele instelling: herhaal dus ook de velden die gelijk blijven, zoals Severity.
+    # Botsen twee rollen van een server, dan wint de laatst vermelde, met een waarschuwing.
     Roles = @{
         WebServer = @{
             Service = @(
