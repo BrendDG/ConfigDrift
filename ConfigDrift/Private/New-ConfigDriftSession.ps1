@@ -8,6 +8,7 @@ function New-ConfigDriftSession {
         niet bereikbaar is, laat de rest niet mislukken. Geeft per server één object terug:
         - ComputerName  de server
         - Session       de open sessie, of leeg als het niet lukte
+        - RemoteId      het nummer waaronder de server zelf deze sessie kent
         - Error         waarom het niet lukte, of leeg
 
         Wie deze functie aanroept, moet de sessies achteraf zelf sluiten met Remove-PSSession.
@@ -46,22 +47,54 @@ function New-ConfigDriftSession {
     }
     $sessions = @(New-PSSession @sessionParameters)
 
-    foreach ($name in $ComputerName) {
-        $session = $sessions | Where-Object -Property ComputerName -EQ $name | Select-Object -First 1
-
-        $errorMessage = $null
-        if ($null -eq $session) {
-            $sessionError = $sessionErrors |
-                Where-Object -FilterScript { $_.TargetObject.ConnectionInfo.ComputerName -eq $name } |
-                Select-Object -First 1
-            $errorMessage = "Geen verbinding met de server. $($sessionError.Exception.Message)".Trim()
-            Write-ConfigDriftLog -Message "Server '$name' wordt overgeslagen: $errorMessage" -Level 'Warning'
+    try {
+        # Elke server vragen onder welk nummer hij deze sessie kent. Daarmee kan één
+        # Invoke-Command later aan elke server zijn eigen gegevens geven.
+        $remoteIds = @()
+        if ($sessions.Count -gt 0) {
+            $identityParameters = @{
+                Session       = $sessions
+                ThrottleLimit = $ThrottleLimit
+                ErrorAction   = 'SilentlyContinue'
+                ScriptBlock   = { [pscustomobject]@{ RemoteId = [runspace]::DefaultRunspace.InstanceId.Guid } }
+            }
+            $remoteIds = @(Invoke-Command @identityParameters)
         }
 
-        [pscustomobject]@{
-            ComputerName = $name
-            Session      = $session
-            Error        = $errorMessage
+        foreach ($name in $ComputerName) {
+            $session = $sessions | Where-Object -Property ComputerName -EQ $name | Select-Object -First 1
+            $remoteId = ($remoteIds | Where-Object -Property RunspaceId -EQ $session.InstanceId).RemoteId
+
+            $errorMessage = $null
+            if ($null -eq $session) {
+                $sessionError = $sessionErrors |
+                    Where-Object -FilterScript { $_.TargetObject.ConnectionInfo.ComputerName -eq $name } |
+                    Select-Object -First 1
+                $errorMessage = "Geen verbinding met de server. $($sessionError.Exception.Message)".Trim()
+            }
+            elseif (-not $remoteId) {
+                Remove-PSSession -Session $session
+                $session = $null
+                $errorMessage = 'Geen verbinding met de server. De sessie viel meteen weer weg.'
+            }
+
+            if ($errorMessage) {
+                Write-ConfigDriftLog -Message "Server '$name' wordt overgeslagen: $errorMessage" -Level 'Warning'
+            }
+
+            [pscustomobject]@{
+                ComputerName = $name
+                Session      = $session
+                RemoteId     = $remoteId
+                Error        = $errorMessage
+            }
         }
+    }
+    catch {
+        # De aanroeper krijgt de sessies nu niet in handen, dus hier zelf opruimen.
+        if ($sessions.Count -gt 0) {
+            Remove-PSSession -Session $sessions
+        }
+        throw
     }
 }
