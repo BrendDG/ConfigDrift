@@ -1,0 +1,54 @@
+function Get-ConfigDriftPlugin {
+    <#
+    .SYNOPSIS
+        Zoekt welke plugins er zijn en controleert of ze het contract naleven.
+
+    .DESCRIPTION
+        Elke map onder Plugins/ is een plugin, en de mapnaam is het type. Een plugin moet drie
+        functies leveren: Get-, Test- en Set-ConfigDrift<Type>State. Ontbreekt er één, dan volgt
+        een fout. ConfigDrift.psm1 roept deze functie aan bij het importeren, zodat zo'n fout
+        meteen bovenkomt en niet pas tijdens een scan.
+
+        Een map zonder enig .ps1-bestand is een plugin die nog gebouwd moet worden. Die wordt
+        overgeslagen.
+
+    .PARAMETER Path
+        De map met de plugins. Standaard Plugins/ van deze module.
+
+    .EXAMPLE
+        Get-ConfigDriftPlugin
+
+        Geeft per plugin het type en de namen van de drie functies.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [ValidateNotNullOrEmpty()]
+        [string]$Path = (Join-Path -Path $PSScriptRoot -ChildPath '..\Plugins')
+    )
+
+    foreach ($folder in (Get-ChildItem -Path $Path -Directory | Sort-Object -Property Name)) {
+        if (-not (Get-ChildItem -Path $folder.FullName -Filter '*.ps1' -File)) {
+            continue
+        }
+
+        $type = $folder.Name
+        $plugin = [pscustomobject]@{
+            Type         = $type
+            GetFunction  = "Get-ConfigDrift${type}State"
+            TestFunction = "Test-ConfigDrift${type}State"
+            SetFunction  = "Set-ConfigDrift${type}State"
+        }
+
+        $missing = foreach ($functionName in $plugin.GetFunction, $plugin.TestFunction, $plugin.SetFunction) {
+            if (-not (Test-Path -Path "Function:\$functionName")) {
+                $functionName
+            }
+        }
+        if ($missing) {
+            throw "De plugin '$type' in '$($folder.FullName)' is onvolledig. Ontbreekt: $($missing -join ', ')."
+        }
+
+        $plugin
+    }
+}
