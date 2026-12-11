@@ -76,7 +76,7 @@ Get-ConfigDrift<Type>State          (server)  werkelijke toestand ophalen
 Test-ConfigDrift<Type>State         (lokaal)  roept Compare-ConfigDriftResource
       |
       v
-bevindingen  --->  Get-ConfigDriftReport      rapport + nalevingspercentage
+bevindingen  --->  Get-ConfigDriftReport      samenvatting + nalevingspercentage
       |
       v
 Resolve-ConfigDriftOrder            (lokaal)  volgorde berekenen
@@ -177,7 +177,7 @@ Dat is wat "uitbreidbaar" concreet betekent, en de proef erop is stap 9: als de 
 
 ## Sessies en gelijktijdigheid
 
-Per server wordt één sessie geopend met `New-PSSession` en die wordt hergebruikt voor alle plugins op die server. Vervolgens wordt per plugin één `Invoke-Command` gedaan over alle sessies samen, met `-ThrottleLimit` om het aantal gelijktijdige verbindingen te begrenzen. Dat is sneller en netter dan per plugin per server een aparte verbinding opzetten.
+Per server wordt één sessie geopend met `New-PSSession` en die wordt hergebruikt voor alle plugins op die server. Vervolgens wordt per plugin op alle servers tegelijk een job gestart, met `-ThrottleLimit` om het aantal gelijktijdige verbindingen te begrenzen. Het is een job per server en niet één `Invoke-Command` over alle sessies samen, omdat elke server zijn eigen lijst gewenste instellingen meekrijgt.
 
 Een server die niet bereikbaar is, krijgt geen sessie, wordt gelogd en komt in het rapport terug als overgeslagen. De rest van de scan loopt gewoon door.
 
@@ -360,7 +360,7 @@ Vooraf, eenmalig: de git-repo bestaat al. Zet `CLAUDE.md`, `PLAN.md`, `LAB.md` e
 
 ## Stap 8 — Scan over meerdere servers en rapport
 
-> Bouw `New-ConfigDriftSession`, die voor elke server in de configuratie een sessie opent, onbereikbare servers logt en overslaat, en teruggeeft welke sessies er zijn en welke servers overgeslagen zijn. Bouw daarna `Get-ConfigDriftReport`: ze leest de configuratie, voegt per server basis en rollen samen, opent de sessies, voert per plugin één `Invoke-Command` uit over alle sessies samen met een instelbare `-ThrottleLimit`, en laat de resultaten door de vergelijkingsmotor gaan. De uitvoer bestaat uit de bevindingsobjecten, dus filterbaar en met `Export-Csv` of `ConvertTo-Json` weg te schrijven. Voeg een samenvatting toe met per server en voor het hele park het nalevingspercentage volgens de definitie in CLAUDE.md, en met de overgeslagen servers erin. Sluit de sessies netjes af, ook bij een fout. Test met Pester door de remoting-aanroep na te bootsen, inclusief één onbereikbare server en één instelling die een leesfout geeft.
+> Bouw `New-ConfigDriftSession`, die voor elke server in de configuratie een sessie opent, onbereikbare servers logt en overslaat, en teruggeeft welke sessies er zijn en welke servers overgeslagen zijn. Bouw daarna `Invoke-ConfigDriftScan`: ze leest de configuratie, voegt per server basis en rollen samen, opent de sessies, voert per plugin de uitlezing op alle servers tegelijk uit met een instelbare `-ThrottleLimit`, en laat de resultaten door de vergelijkingsmotor gaan. De uitvoer bestaat uit de bevindingsobjecten, dus filterbaar en met `Export-Csv` of `ConvertTo-Json` weg te schrijven. Bouw `Get-ConfigDriftReport`, die van bevindingen een samenvatting maakt met per server en voor het hele park het nalevingspercentage volgens de definitie in CLAUDE.md, en met de overgeslagen servers erin. Sluit de sessies netjes af, ook bij een fout. Test met Pester door de remoting-aanroep na te bootsen, inclusief één onbereikbare server en één instelling die een leesfout geeft.
 
 **Opletten:** het percentage rekent bevindingen met `State = Error` niet mee in de noemer. Zorg dat de sessies ook afgesloten worden als er halverwege iets mislukt.
 

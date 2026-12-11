@@ -116,6 +116,7 @@ De hoofdmap van de repo bevat de modulemap `ConfigDrift/` en daarnaast alles wat
       Software/
   Tests/                      # spiegelt de structuur van ConfigDrift/
     Fixtures/                 # configuratiebestanden die enkel voor de tests dienen
+    Integration/              # tests tegen het echte lab, nooit in CI
   Config/                     # voorbeeldconfiguraties (.psd1)
   Docs/
     logboek.md
@@ -137,12 +138,13 @@ Publiek:
 |---|---|
 | `Get-ConfigDriftConfiguration` | Leest en valideert een `.psd1`-configuratie |
 | `Test-ConfigDriftConfiguration` | Valideert zonder te scannen, voor snelle controle |
-| `Get-ConfigDriftReport` | Scant de servers en geeft de bevindingen terug |
+| `Invoke-ConfigDriftScan` | Scant de servers en geeft de bevindingen terug |
+| `Get-ConfigDriftReport` | Vat bevindingen samen: totalen, per server, per type, nalevingspercentage |
 | `Repair-ConfigDrift` | Zet afwijkingen recht, in de juiste volgorde |
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
@@ -261,7 +263,8 @@ Bij services betekent `Missing` dat de service niet bestaat, en `Drifted` dat ze
 | Situatie | Gedrag |
 |---|---|
 | Ongeldige configuratie | Afbreken voor er iets draait, met een melding die zegt wat en waar |
-| Server onbereikbaar | Loggen, server overslaan, scan loopt door, vermelden in het rapport |
+| Server onbereikbaar | Loggen, server overslaan, scan loopt door. Elke instelling van die server wordt een bevinding met `State = Error` en `Severity = High` |
+| Type zonder plugin | Loggen, bevindingen met `State = Error`, scan loopt door |
 | Instelling niet leesbaar | Bevinding met `State = Error`, scan loopt door |
 | Correctie mislukt | Loggen, volgende correctie gaat door, resultaat in de uitvoer |
 | Beschermde instelling | Overslaan met reden, zichtbaar in de uitvoer |
