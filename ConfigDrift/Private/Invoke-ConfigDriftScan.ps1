@@ -8,6 +8,8 @@ function Invoke-ConfigDriftScan {
         configuratiebestand. Er wordt niets gewijzigd. Geeft per gecontroleerde instelling één
         bevinding terug.
 
+        De publieke ingang hiervoor is Get-ConfigDriftReport.
+
         Een server die niet bereikbaar is, stopt de scan niet: al zijn instellingen krijgen
         State Error, en de andere servers worden gewoon gescand.
 
@@ -15,35 +17,25 @@ function Invoke-ConfigDriftScan {
         Pad naar het configuratiebestand (.psd1).
 
     .PARAMETER Credential
-        De gebruikersnaam en het wachtwoord voor de servers. Laat je dit weg, dan vraagt
-        PowerShell erom.
+        De gebruikersnaam en het wachtwoord voor de servers.
 
     .PARAMETER ThrottleLimit
-        Het hoogste aantal servers dat tegelijk gescand wordt. Standaard 8.
+        Het hoogste aantal servers dat tegelijk gescand wordt.
 
     .EXAMPLE
-        $findings = Invoke-ConfigDriftScan -Path ./Config/lab.psd1 -Credential Administrator
-        $findings | Where-Object -Property State -NE 'Compliant'
+        Invoke-ConfigDriftScan -Path ./Config/lab.psd1 -Credential $credential
 
-        Scant het lab en toont enkel wat niet in orde is.
-
-    .EXAMPLE
-        Invoke-ConfigDriftScan -Path ./Config/lab.psd1 | Export-Csv -Path ./scan.csv
-
-        Scant het lab en bewaart alle bevindingen in een CSV-bestand.
+        Scant het lab.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)]
-        [ValidateNotNullOrEmpty()]
         [string]$Path,
 
         [Parameter(Mandatory)]
-        [System.Management.Automation.Credential()]
         [pscredential]$Credential,
 
-        [ValidateRange(1, 64)]
         [int]$ThrottleLimit = 8
     )
 
@@ -69,6 +61,7 @@ function Invoke-ConfigDriftScan {
         [pscustomobject]@{
             ComputerName = $name
             Session      = $null
+            RemoteId     = $null
             DesiredState = @(Merge-ConfigDriftDesiredState -Configuration $configuration -ComputerName $name)
         }
     }
@@ -86,6 +79,7 @@ function Invoke-ConfigDriftScan {
         foreach ($target in $targets) {
             $connection = $connections | Where-Object -Property ComputerName -EQ $target.ComputerName
             $target.Session = $connection.Session
+            $target.RemoteId = $connection.RemoteId
 
             if ($null -eq $target.Session) {
                 $errorParameters = @{
@@ -108,6 +102,7 @@ function Invoke-ConfigDriftScan {
                         [pscustomobject]@{
                             ComputerName = $target.ComputerName
                             Session      = $target.Session
+                            RemoteId     = $target.RemoteId
                             DesiredState = $desiredOfType
                         }
                     }
@@ -137,18 +132,6 @@ function Invoke-ConfigDriftScan {
             }
             foreach ($answer in (Get-ConfigDriftActualState @stateParameters)) {
                 $request = $requests | Where-Object -Property ComputerName -EQ $answer.ComputerName
-
-                if ($answer.Error) {
-                    $message = "Uitlezen van '$type' op '$($answer.ComputerName)' mislukt: $($answer.Error)"
-                    Write-ConfigDriftLog -Message $message -Level 'Warning'
-                    $errorParameters = @{
-                        ComputerName = $answer.ComputerName
-                        DesiredState = $request.DesiredState
-                        Message      = $answer.Error
-                    }
-                    New-ConfigDriftErrorFinding @errorParameters
-                    continue
-                }
 
                 $testParameters = @{
                     ComputerName = $answer.ComputerName

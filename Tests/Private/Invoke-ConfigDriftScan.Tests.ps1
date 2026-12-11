@@ -27,6 +27,16 @@ BeforeAll {
 
     $contosoKey = 'Registry:HKLM:\SOFTWARE\Contoso'
 
+    # De scan is een interne functie, dus ze wordt binnen de module opgeroepen.
+    function Invoke-TestScan {
+        param([string]$Path = $configurationPath, [hashtable]$Extra = @{})
+        $scanParameters = @{ Path = $Path; Credential = $credential } + $Extra
+        InModuleScope -ModuleName 'ConfigDrift' -Parameters @{ ScanParameters = $scanParameters } -ScriptBlock {
+            param($ScanParameters)
+            Invoke-ConfigDriftScan @ScanParameters
+        }
+    }
+
     # Een nagebootst antwoord van de registerplugin.
     function New-TestAnswer {
         param([string]$Name, [string]$Value, [bool]$Exists = $true, [string]$ErrorMessage)
@@ -40,6 +50,7 @@ Describe 'Invoke-ConfigDriftScan' {
     BeforeEach {
         # Per test aan te passen: welke servers uitstaan, en wat elke server antwoordt.
         $script:offline = @()
+        $script:droppedAtStart = @()
         $script:answers = @{
             web1  = @(New-TestAnswer -Name 'Environment' -Value 'Prod')
             web2  = @(New-TestAnswer -Name 'Environment' -Value 'Prod')
@@ -58,34 +69,40 @@ Describe 'Invoke-ConfigDriftScan' {
                     Write-Error -Message 'Server staat uit' -TargetObject $target -ErrorAction SilentlyContinue
                 }
                 else {
-                    [pscustomobject]@{ ComputerName = $name }
+                    [pscustomobject]@{ ComputerName = $name; InstanceId = [guid]::NewGuid() }
                 }
             }
         }
         Mock -CommandName 'Remove-PSSession' -ModuleName 'ConfigDrift' -RemoveParameterType 'Session'
-        Mock -CommandName 'Remove-Job' -ModuleName 'ConfigDrift' -RemoveParameterType 'Job'
-
-        # De nagebootste job onthoudt enkel voor welke server hij is.
+        # De eerste aanroep vraagt elke server naar zijn sessienummer (zonder argumenten). De
+        # volgende haalt de toestand op. Elk antwoord draagt het nummer van zijn sessie.
         Mock -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -RemoveParameterType 'Session' -MockWith {
-            [pscustomobject]@{ ComputerName = $Session.ComputerName }
-        }
-        Mock -CommandName 'Receive-Job' -ModuleName 'ConfigDrift' -RemoveParameterType 'Job' -MockWith {
-            $answer = $script:answers[$Job.ComputerName]
-            if ($answer -is [string]) {
-                throw $answer
+            foreach ($singleSession in $Session) {
+                if ($null -eq $ArgumentList) {
+                    if ($singleSession.ComputerName -notin $script:droppedAtStart) {
+                        [pscustomobject]@{
+                            RemoteId   = "id-$($singleSession.ComputerName)"
+                            RunspaceId = $singleSession.InstanceId
+                        }
+                    }
+                    continue
+                }
+                foreach ($answer in $script:answers[$singleSession.ComputerName]) {
+                    $answer | Add-Member -NotePropertyName 'RunspaceId' -NotePropertyValue $singleSession.InstanceId
+                    $answer
+                }
             }
-            $answer
         }
     }
 
     It 'geeft voor elke server bevindingen terug, in de volgorde van de configuratie' {
-        $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+        $findings = @(Invoke-TestScan)
 
         $findings.ComputerName | Should -Be @('web1', 'web2', 'file1', 'file1')
     }
 
     It 'geeft overal Compliant als alles klopt' {
-        $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+        $findings = @(Invoke-TestScan)
 
         $findings | Should -HaveCount 4
         $findings.State | Sort-Object -Unique | Should -Be 'Compliant'
@@ -104,33 +121,35 @@ Describe 'Invoke-ConfigDriftScan' {
             )
         }
 
-        $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+        $findings = @(Invoke-TestScan)
 
         $findings.State | Should -Be @('Drifted', 'Missing', 'Unexpected', 'Compliant', 'Error')
     }
 
-    It 'stuurt elke server enkel zijn eigen gewenste instellingen, en vraagt in Strict ook de rest' {
-        $null = Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential
+    It 'doet per soort instelling één Invoke-Command over alle sessies, en vraagt in Strict ook de rest' {
+        $null = Invoke-TestScan -Extra @{ ThrottleLimit = 2 }
 
-        Should -Invoke -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -Times 3 -Exactly
         $invokeParameters = @{
             CommandName     = 'Invoke-Command'
             ModuleName      = 'ConfigDrift'
             Times           = 1
             Exactly         = $true
             ParameterFilter = {
-                $Session.ComputerName -eq 'file1' -and
-                $ArgumentList[0].Key -contains 'Registry:HKLM:\SOFTWARE\Contoso\Share' -and
-                $ArgumentList[1] -eq $true
+                $null -ne $ArgumentList -and $Session.Count -eq 3 -and $ThrottleLimit -eq 2 -and
+                $ArgumentList[1]['id-file1'].Key -contains 'Registry:HKLM:\SOFTWARE\Contoso\Share' -and
+                $ArgumentList[1]['id-web1'].Key -notcontains 'Registry:HKLM:\SOFTWARE\Contoso\Share' -and
+                $ArgumentList[2] -eq $true
             }
         }
         Should -Invoke @invokeParameters
+        # Plus één keer om de sessienummers op te vragen.
+        Should -Invoke -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -Times 2 -Exactly
     }
 
     It 'logt een instelling die niet gelezen kon worden' {
         $script:answers.web1 = @(New-TestAnswer -Name 'Environment' -Exists $false -ErrorMessage 'Toegang geweigerd')
 
-        $null = Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential
+        $null = Invoke-TestScan
 
         Should -Invoke -CommandName 'Write-ConfigDriftLog' -ModuleName 'ConfigDrift' -ParameterFilter {
             $Level -eq 'Warning' -and $Message -like '*web1*Toegang geweigerd*'
@@ -143,14 +162,14 @@ Describe 'Invoke-ConfigDriftScan' {
         }
 
         It 'scant de andere servers gewoon verder' {
-            $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+            $findings = @(Invoke-TestScan)
 
             ($findings | Where-Object -Property ComputerName -EQ 'web1').State | Should -Be 'Compliant'
             ($findings | Where-Object -Property ComputerName -EQ 'file1') | Should -HaveCount 2
         }
 
         It 'geeft die server Error met ernst High, ook als de configuratie Low zegt' {
-            $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+            $findings = @(Invoke-TestScan)
 
             $finding = @($findings | Where-Object -Property ComputerName -EQ 'web2')
             $finding | Should -HaveCount 1
@@ -160,15 +179,11 @@ Describe 'Invoke-ConfigDriftScan' {
         }
 
         It 'loopt ook door als de aanroeper -ErrorAction Stop gebruikt' {
-            $scanParameters = @{
-                Path = $configurationPath; Credential = $credential; ErrorAction = 'Stop'
-            }
-
-            @(Invoke-ConfigDriftScan @scanParameters) | Should -HaveCount 4
+            @(Invoke-TestScan -Extra @{ ErrorAction = 'Stop' }) | Should -HaveCount 4
         }
 
         It 'logt welke server overgeslagen is' {
-            $null = Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential
+            $null = Invoke-TestScan
 
             $logFilter = { $Level -eq 'Warning' -and $Message -like "*'web2' wordt overgeslagen*" }
             $logParameters = @{ CommandName = 'Write-ConfigDriftLog'; ModuleName = 'ConfigDrift' }
@@ -178,7 +193,7 @@ Describe 'Invoke-ConfigDriftScan' {
         It 'geeft enkel Error als geen enkele server bereikbaar is' {
             $script:offline = @('web1', 'web2', 'file1')
 
-            $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+            $findings = @(Invoke-TestScan)
 
             $findings | Should -HaveCount 4
             $findings.State | Sort-Object -Unique | Should -Be 'Error'
@@ -186,18 +201,18 @@ Describe 'Invoke-ConfigDriftScan' {
     }
 
     It 'geeft Error voor een server waarvan de verbinding halverwege wegvalt, en gaat verder' {
-        $script:answers.web1 = 'Verbinding verbroken'
+        $script:answers.web1 = @()
 
-        $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+        $findings = @(Invoke-TestScan)
 
         $findings.State | Should -Be @('Error', 'Compliant', 'Compliant', 'Compliant')
-        $findings[0].Difference | Should -BeLike '*Verbinding verbroken*'
+        $findings[0].Difference | Should -BeLike '*geen antwoord*'
     }
 
     It 'geeft Error voor een soort instelling zonder plugin' {
         Mock -CommandName 'Get-ConfigDriftPlugin' -ModuleName 'ConfigDrift'
 
-        $findings = @(Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential)
+        $findings = @(Invoke-TestScan)
 
         $findings | Should -HaveCount 4
         $findings[0].State | Should -Be 'Error'
@@ -206,7 +221,7 @@ Describe 'Invoke-ConfigDriftScan' {
 
     Context 'sessies' {
         It 'opent alle sessies in één keer en sluit ze allemaal' {
-            $null = Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential -ThrottleLimit 2
+            $null = Invoke-TestScan -Extra @{ ThrottleLimit = 2 }
 
             Should -Invoke -CommandName 'New-PSSession' -ModuleName 'ConfigDrift' -Times 1 -Exactly -ParameterFilter {
                 $ComputerName.Count -eq 3 -and $ThrottleLimit -eq 2
@@ -219,23 +234,44 @@ Describe 'Invoke-ConfigDriftScan' {
             $mockParameters = @{ CommandName = 'Get-ConfigDriftActualState'; ModuleName = 'ConfigDrift' }
             Mock @mockParameters -MockWith { throw 'Onverwacht' }
 
-            { Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential } |
+            { Invoke-TestScan } |
                 Should -Throw -ExpectedMessage 'Onverwacht'
 
             Should -Invoke -CommandName 'Remove-PSSession' -ModuleName 'ConfigDrift' -Times 1 -Exactly
         }
 
+        It 'sluit de sessies ook als het al misloopt bij het opvragen van de sessienummers' {
+            Mock -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -RemoveParameterType 'Session' -MockWith {
+                throw 'Onverwacht'
+            }
+
+            { Invoke-TestScan } | Should -Throw -ExpectedMessage 'Onverwacht'
+
+            $closeParameters = @{ CommandName = 'Remove-PSSession'; ModuleName = 'ConfigDrift' }
+            Should -Invoke @closeParameters -Times 1 -Exactly -ParameterFilter { $Session.Count -eq 3 }
+        }
+
+        It 'sluit de sessie van een server die meteen na het verbinden wegvalt, en slaat hem over' {
+            $script:droppedAtStart = @('web2')
+
+            $findings = @(Invoke-TestScan)
+
+            $findings.State | Should -Be @('Compliant', 'Error', 'Compliant', 'Compliant')
+            $closeParameters = @{ CommandName = 'Remove-PSSession'; ModuleName = 'ConfigDrift' }
+            Should -Invoke @closeParameters -Times 1 -Exactly -ParameterFilter { $Session.ComputerName -eq 'web2' }
+        }
+
         It 'start niets als de configuratie ongeldig is' {
             $faultyPath = Join-Path -Path $PSScriptRoot -ChildPath '..\Fixtures\fout-onbekende-rol.psd1'
 
-            { Invoke-ConfigDriftScan -Path $faultyPath -Credential $credential } | Should -Throw
+            { Invoke-TestScan -Path $faultyPath } | Should -Throw
 
             Should -Invoke -CommandName 'New-PSSession' -ModuleName 'ConfigDrift' -Times 0 -Exactly
         }
     }
 
     It 'neemt de loginstelling uit de configuratie over' {
-        $null = Invoke-ConfigDriftScan -Path $configurationPath -Credential $credential
+        $null = Invoke-TestScan
 
         $logSetting = InModuleScope -ModuleName 'ConfigDrift' -ScriptBlock { Get-ConfigDriftLogSetting }
         $logSetting.MinimumLevel | Should -Be 'Warning'
