@@ -10,7 +10,7 @@ Describe 'Scan van het lab' -Tag 'Integration' {
             Path       = Join-Path -Path $repoFolder -ChildPath 'Config\lab.psd1'
             Credential = $credential
         }
-        $findings = @(Invoke-ConfigDriftScan @scanParameters)
+        $findings = (Get-ConfigDriftReport @scanParameters).Findings
     }
 
     It 'bereikt <_>' -ForEach 'web1', 'web2', 'file1' {

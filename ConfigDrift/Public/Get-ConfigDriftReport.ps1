@@ -1,30 +1,69 @@
 function Get-ConfigDriftReport {
     <#
     .SYNOPSIS
-        Vat de bevindingen van een scan samen.
+        Scant alle servers en geeft er een rapport over.
 
     .DESCRIPTION
-        Geeft één object terug met de totalen per toestand en het nalevingspercentage van het
-        hele park. ByComputer en ByType bevatten dezelfde cijfers per server en per soort
-        instelling.
+        Leest op elke server uit hoe de instellingen staan, vergelijkt dat met het
+        configuratiebestand en geeft één rapport terug. Er wordt niets gewijzigd. Het rapport bevat:
+        - de totalen per toestand en het nalevingspercentage van het hele park
+        - ByComputer en ByType: dezelfde cijfers per server en per soort instelling
+        - Findings: alle bevindingen, om te filteren of te bewaren
+
+        Een server die niet bereikbaar is, stopt de scan niet: al zijn instellingen krijgen
+        State Error, en de andere servers worden gewoon gescand.
 
         Error telt niet mee in het percentage, maar staat er altijd naast. Een hoog percentage
         met veel fouten betekent dat een deel van de servers niet gecontroleerd kon worden.
-        Is er niets dat gecontroleerd kon worden, dan is het percentage leeg.
+        Kon er niets gecontroleerd worden, dan is het percentage leeg.
+
+        Met -Finding wordt er niet gescand, maar worden bestaande bevindingen samengevat.
+
+    .PARAMETER Path
+        Pad naar het configuratiebestand (.psd1).
+
+    .PARAMETER Credential
+        De gebruikersnaam en het wachtwoord voor de servers. Laat je dit weg, dan vraagt
+        PowerShell erom.
+
+    .PARAMETER ThrottleLimit
+        Het hoogste aantal servers dat tegelijk gescand wordt. Standaard 8.
 
     .PARAMETER Finding
-        De bevindingen van Invoke-ConfigDriftScan.
+        Bevindingen van een eerdere scan.
 
     .EXAMPLE
-        $report = Invoke-ConfigDriftScan -Path ./Config/lab.psd1 | Get-ConfigDriftReport
+        $report = Get-ConfigDriftReport -Path ./Config/lab.psd1 -Credential Administrator
         $report.ByComputer | Format-Table
 
         Scant het lab en toont de cijfers per server.
+
+    .EXAMPLE
+        $report.Findings | Export-Csv -Path ./scan.csv
+
+        Bewaart alle bevindingen van de scan in een CSV-bestand.
+
+    .EXAMPLE
+        $report.Findings | Where-Object -Property Type -EQ 'Registry' | Get-ConfigDriftReport
+
+        Maakt een rapport over enkel de registerinstellingen, zonder opnieuw te scannen.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'Scan')]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory, ValueFromPipeline)]
+        [Parameter(Mandatory, ParameterSetName = 'Scan', Position = 0)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Path,
+
+        [Parameter(Mandatory, ParameterSetName = 'Scan')]
+        [System.Management.Automation.Credential()]
+        [pscredential]$Credential,
+
+        [Parameter(ParameterSetName = 'Scan')]
+        [ValidateRange(1, 64)]
+        [int]$ThrottleLimit = 8,
+
+        [Parameter(Mandatory, ParameterSetName = 'Finding', ValueFromPipeline)]
         [AllowNull()]
         [AllowEmptyCollection()]
         [object[]]$Finding
@@ -35,7 +74,17 @@ function Get-ConfigDriftReport {
     }
 
     process {
-        foreach ($singleFinding in $Finding) {
+        $incoming = $Finding
+        if ($PSCmdlet.ParameterSetName -eq 'Scan') {
+            $scanParameters = @{
+                Path          = $Path
+                Credential    = $Credential
+                ThrottleLimit = $ThrottleLimit
+            }
+            $incoming = @(Invoke-ConfigDriftScan @scanParameters)
+        }
+
+        foreach ($singleFinding in $incoming) {
             if ($null -ne $singleFinding) {
                 $allFindings.Add($singleFinding)
             }
@@ -55,6 +104,7 @@ function Get-ConfigDriftReport {
             $reportField = $field -eq 'ComputerName' ? 'ByComputer' : 'ByType'
             $report[$reportField] = @($rows)
         }
+        $report.Findings = $allFindings.ToArray()
 
         [pscustomobject]$report
     }

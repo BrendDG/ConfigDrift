@@ -12,6 +12,43 @@ BeforeAll {
 }
 
 Describe 'Get-ConfigDriftReport' {
+    Context 'met een scan' {
+        BeforeEach {
+            Mock -CommandName 'Invoke-ConfigDriftScan' -ModuleName 'ConfigDrift' -MockWith {
+                New-TestFinding -State 'Compliant', 'Drifted'
+            }
+            # Het nagebootste wachtwoord gaat nergens heen: de scan is nagebootst.
+            $credential = [pscredential]::new('Administrator', [securestring]::new())
+        }
+
+        It 'scant en geeft één rapport terug, met de bevindingen erin' {
+            $report = Get-ConfigDriftReport -Path 'lab.psd1' -Credential $credential
+
+            @($report) | Should -HaveCount 1
+            $report.CompliancePercentage | Should -Be 50
+            $report.Findings.State | Should -Be @('Compliant', 'Drifted')
+        }
+
+        It 'geeft pad, credential en limiet door aan de scan' {
+            $null = Get-ConfigDriftReport -Path 'lab.psd1' -Credential $credential -ThrottleLimit 3
+
+            $invokeParameters = @{ CommandName = 'Invoke-ConfigDriftScan'; ModuleName = 'ConfigDrift' }
+            Should -Invoke @invokeParameters -Times 1 -Exactly -ParameterFilter {
+                $Path -eq 'lab.psd1' -and $Credential.UserName -eq 'Administrator' -and $ThrottleLimit -eq 3
+            }
+        }
+
+        It 'scant niet opnieuw als er bevindingen meegegeven worden' {
+            $null = New-TestFinding -State 'Compliant' | Get-ConfigDriftReport
+
+            Should -Invoke -CommandName 'Invoke-ConfigDriftScan' -ModuleName 'ConfigDrift' -Times 0 -Exactly
+        }
+
+        It 'weigert een limiet van <_>' -ForEach 0, 65 {
+            { Get-ConfigDriftReport -Path 'lab.psd1' -Credential $credential -ThrottleLimit $_ } | Should -Throw
+        }
+    }
+
     It 'telt de bevindingen per toestand' {
         $findings = New-TestFinding -State 'Compliant', 'Compliant', 'Drifted', 'Missing', 'Unexpected', 'Error'
 
