@@ -142,7 +142,7 @@ Publiek:
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
@@ -151,6 +151,8 @@ Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 ## Het plugincontract
 
 - `Get-ConfigDrift<Type>State` krijgt de gewenste instellingen mee en geeft de werkelijke toestand terug als objecten. Draait op de server.
+  - Elk object heeft `Key`, `Exists` en `Error`, en daarnaast de uitgelezen velden, met dezelfde namen als in de configuratie.
+  - Met `-IncludeUnexpected $true` geeft ze ook terug wat niet gevraagd is. Dat is nodig voor de modus Strict.
 - `Test-ConfigDrift<Type>State` krijgt gewenste en werkelijke toestand mee en geeft bevindingen terug. Draait lokaal, gebruikt `Compare-ConfigDriftResource`, vergelijkt niet zelf.
 - `Set-ConfigDrift<Type>State` zet één bevinding recht. Draait op de server. Heeft `SupportsShouldProcess` zodat `-WhatIf` en `-Confirm` werken.
 
@@ -211,7 +213,7 @@ Het nalevingspercentage is `Compliant` gedeeld door de som van `Compliant`, `Dri
 Er zijn twee vragen, en ze worden apart beantwoord:
 
 1. **Welke eigenschappen van een instelling worden vergeleken?** Altijd de eigenschappen die de configuratie voor die instelling opgeeft, en enkel die. Een firewallregel met enkel `Name` wordt enkel op naam gecontroleerd; geeft de configuratie ook `LocalPort`, `Protocol` en `Direction` op, dan worden ook die vergeleken. Zo bepaalt de configuratie per instelling hoe streng de vergelijking is, zoals het voorstel het beschrijft ("enkel op naam, of ook op poort, protocol en richting").
-2. **Tellen instellingen die op de server staan maar niet in de configuratie als afwijking?** Dat is de vergelijkingsmodus, instelbaar per type:
+2. **Tellen instellingen die op de server staan maar niet in de configuratie als afwijking?** Dat is de vergelijkingsmodus, instelbaar per type. Staat er voor een type niets in de configuratie, dan geldt Lenient:
    - **Strict** — ja, die instellingen worden gemeld met `State = Unexpected`.
    - **Lenient** — nee, enkel wat in de configuratie staat wordt gecontroleerd.
 
