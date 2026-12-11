@@ -132,19 +132,18 @@ De hoofdmap van de repo bevat de modulemap `ConfigDrift/` en daarnaast alles wat
 
 ## Functienamen
 
-Publiek:
+Publiek, en dat blijven er precies vier:
 
 | Functie | Doet |
 |---|---|
 | `Get-ConfigDriftConfiguration` | Leest en valideert een `.psd1`-configuratie |
 | `Test-ConfigDriftConfiguration` | Valideert zonder te scannen, voor snelle controle |
-| `Invoke-ConfigDriftScan` | Scant de servers en geeft de bevindingen terug |
-| `Get-ConfigDriftReport` | Vat bevindingen samen: totalen, per server, per type, nalevingspercentage |
+| `Get-ConfigDriftReport` | Scant de servers en geeft een rapport terug: de bevindingen, met totalen per server en per type en het nalevingspercentage. Kan ook bestaande bevindingen samenvatten |
 | `Repair-ConfigDrift` | Zet afwijkingen recht, in de juiste volgorde |
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Invoke-ConfigDriftScan`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
