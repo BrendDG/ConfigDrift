@@ -91,9 +91,10 @@
     # Botsen twee rollen van een server, dan wint de laatst vermelde, met een waarschuwing.
     Roles = @{
         WebServer = @{
-            # Een webserver print niet: de afdrukspooler uit, want die is een bekend aanvalspunt.
+            # Op een webserver hoort niemand op afstand het register te lezen: Remote Registry uit.
+            # ConfigDrift heeft die service niet nodig, want het werkt via WinRM.
             Service = @(
-                @{ Name = 'Spooler'; Status = 'Stopped'; StartType = 'Disabled'; Severity = 'High' }
+                @{ Name = 'RemoteRegistry'; Status = 'Stopped'; StartType = 'Disabled'; Severity = 'High' }
             )
             Firewall = @(
                 @{ Name = 'HTTP-In'; LocalPort = 80; Protocol = 'TCP'; Direction = 'Inbound'; Action = 'Allow' }
