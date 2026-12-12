@@ -48,8 +48,13 @@
     #   Severity   Low, Medium, High of Critical; overschrijft het standaard ernstniveau
     #   DependsOn  sleutels (Type:Id) van instellingen die eerst in orde moeten zijn
     Baseline = @{
+        # Services: Status is Running of Stopped, StartType is Automatic, Manual of Disabled.
+        # Een service die niet bestaat, wordt Missing; een die bestaat maar anders staat, Drifted.
         Service = @(
+            # De tijdsynchronisatie: certificaten en logbestanden rekenen op een juiste klok.
             @{ Name = 'W32Time'; Status = 'Running'; StartType = 'Automatic'; Severity = 'High' }
+            # Remoting zelf: zonder WinRM kan ConfigDrift de server niet meer bereiken.
+            @{ Name = 'WinRM'; Status = 'Running'; StartType = 'Automatic'; Severity = 'Critical' }
         )
 
         # Enkel HKLM: HKCU zou op afstand het profiel van het verbindingsaccount aanspreken.
@@ -86,8 +91,10 @@
     # Botsen twee rollen van een server, dan wint de laatst vermelde, met een waarschuwing.
     Roles = @{
         WebServer = @{
+            # Op een webserver hoort niemand op afstand het register te lezen: Remote Registry uit.
+            # ConfigDrift heeft die service niet nodig, want het werkt via WinRM.
             Service = @(
-                @{ Name = 'W3SVC'; Status = 'Running'; StartType = 'Automatic'; Severity = 'Critical' }
+                @{ Name = 'RemoteRegistry'; Status = 'Stopped'; StartType = 'Disabled'; Severity = 'High' }
             )
             Firewall = @(
                 @{ Name = 'HTTP-In'; LocalPort = 80; Protocol = 'TCP'; Direction = 'Inbound'; Action = 'Allow' }
@@ -98,8 +105,9 @@
         }
 
         FileServer = @{
+            # De fileserver deelt mappen via de Server-service (SMB).
             Service = @(
-                @{ Name = 'LanmanServer'; Status = 'Running'; StartType = 'Automatic' }
+                @{ Name = 'LanmanServer'; Status = 'Running'; StartType = 'Automatic'; Severity = 'Critical' }
             )
         }
     }
