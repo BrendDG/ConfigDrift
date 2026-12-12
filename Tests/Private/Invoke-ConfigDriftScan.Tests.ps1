@@ -270,6 +270,74 @@ Describe 'Invoke-ConfigDriftScan' {
         }
     }
 
+    Context 'de beschermde lijst' {
+        BeforeEach {
+            # Dezelfde configuratie, maar met een beschermde lijst en een WinRM-regel die de
+            # configuratie zelf als gewone, onbeschermde instelling opgeeft.
+            $protectedPath = "$TestDrive\beschermd.psd1"
+            Set-Content -Path $protectedPath -Value @'
+@{
+    Comparison = @{ Registry = 'Strict' }
+    Protected = @('Registry:HKLM:\SOFTWARE\Contoso\Share')
+    Hosts = @(
+        @{ Name = 'web1'; Roles = @('Web') }
+        @{ Name = 'web2' }
+        @{ Name = 'file1'; Roles = @('FileServer') }
+    )
+    Baseline = @{
+        Registry = @(@{ Path = 'HKLM:\SOFTWARE\Contoso'; Name = 'Environment'; Value = 'Prod' })
+    }
+    Roles = @{
+        Web = @{ Firewall = @(@{ Name = 'WINRM-HTTP-In-TCP'; Protected = $false }) }
+        FileServer = @{ Registry = @(@{ Path = 'HKLM:\SOFTWARE\Contoso'; Name = 'Share'; Value = 'Data' }) }
+    }
+}
+'@
+            $script:answers.web1 = @(
+                New-TestAnswer -Name 'Environment' -Value 'Prod'
+                [pscustomobject]@{ Key = 'Firewall:WINRM-HTTP-In-TCP'; Exists = $false; Error = $null }
+            )
+            Mock -CommandName 'Get-ConfigDriftPlugin' -ModuleName 'ConfigDrift' -MockWith {
+                foreach ($type in 'Registry', 'Firewall') {
+                    [pscustomobject]@{
+                        Type         = $type
+                        GetFunction  = 'Get-ConfigDriftRegistryState'
+                        TestFunction = 'Test-ConfigDriftRegistryState'
+                        SetFunction  = 'Set-ConfigDriftRegistryState'
+                    }
+                }
+            }
+        }
+
+        It 'zet Protected op elke bevinding, voor elk type' {
+            $findings = @(Invoke-TestScan -Path $protectedPath)
+
+            $byKey = @{}
+            foreach ($finding in $findings) {
+                $byKey["$($finding.ComputerName)/$($finding.Type):$($finding.Id)"] = $finding.Protected
+            }
+            $byKey['file1/Registry:HKLM:\SOFTWARE\Contoso\Share'] | Should -BeTrue
+            $byKey['file1/Registry:HKLM:\SOFTWARE\Contoso\Environment'] | Should -BeFalse
+            $byKey['web1/Firewall:WINRM-HTTP-In-TCP'] | Should -BeTrue
+        }
+
+        It 'beschermt de WinRM-regel ook al beweert de configuratie het tegendeel' {
+            $finding = Invoke-TestScan -Path $protectedPath | Where-Object -Property Id -EQ 'WINRM-HTTP-In-TCP'
+
+            $finding.State | Should -Be 'Missing'
+            $finding.Protected | Should -BeTrue
+        }
+
+        It 'beschermt ook een bevinding van een server die niet bereikbaar is' {
+            $script:offline = @('file1')
+
+            $finding = Invoke-TestScan -Path $protectedPath | Where-Object -Property Id -Like '*Share'
+
+            $finding.State | Should -Be 'Error'
+            $finding.Protected | Should -BeTrue
+        }
+    }
+
     It 'neemt de loginstelling uit de configuratie over' {
         $null = Invoke-TestScan
 
