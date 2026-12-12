@@ -173,7 +173,7 @@ Describe 'Compare-ConfigDriftResource' {
         It 'houdt stuurvelden en velden van remoting uit de waarden' {
             $properties = @{ Status = 'Aan'; Severity = 'High'; DependsOn = @('Voorbeeld:b'); Id = 'a' }
             $desired = New-TestDesired -Key 'Voorbeeld:a' -Properties $properties
-            $field = @{ Status = 'Aan'; PSComputerName = 'web1'; RunspaceId = 'x' }
+            $field = @{ Status = 'Aan'; PSComputerName = 'web1'; RunspaceId = 'x'; PSSourceJobInstanceId = 'y' }
             $actual = New-TestActual -Key 'Voorbeeld:a' -Field $field
 
             $finding = Get-TestFinding -Desired $desired -Actual $actual

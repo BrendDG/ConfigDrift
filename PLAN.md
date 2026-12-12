@@ -177,7 +177,7 @@ Dat is wat "uitbreidbaar" concreet betekent, en de proef erop is stap 9: als de 
 
 ## Sessies en gelijktijdigheid
 
-Per server wordt één sessie geopend met `New-PSSession` en die wordt hergebruikt voor alle plugins op die server. Vervolgens wordt per plugin één `Invoke-Command` gedaan over alle sessies samen, met `-ThrottleLimit` om het aantal gelijktijdige verbindingen te begrenzen. Dat is sneller en netter dan per plugin per server een aparte verbinding opzetten.
+Per server wordt één sessie geopend met `New-PSSession` en die wordt hergebruikt voor alle plugins op die server. Vervolgens wordt per plugin één `Invoke-Command` gedaan over alle sessies samen, met `-ThrottleLimit` om het aantal gelijktijdige verbindingen te begrenzen. Dat is sneller en netter dan per plugin per server een aparte verbinding opzetten. Omdat `Invoke-Command` naar elke server dezelfde argumenten stuurt, gaat er een tabel mee met de gewenste instellingen van alle servers, waaruit elke server de zijne haalt.
 
 Een server die niet bereikbaar is, krijgt geen sessie, wordt gelogd en komt in het rapport terug als overgeslagen. De rest van de scan loopt gewoon door.
 

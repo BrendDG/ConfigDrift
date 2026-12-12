@@ -66,7 +66,10 @@ function Compare-ConfigDriftResource {
     # Geen waarden van de instelling zelf: stuurinformatie uit de configuratie, het antwoord
     # van de plugin, en velden die PowerShell Remoting er zelf aan toevoegt.
     $desiredMetadata = @('Id', 'Severity', 'DependsOn')
-    $actualMetadata = @('Key', 'Exists', 'Error', 'PSComputerName', 'RunspaceId', 'PSShowComputerName')
+    $actualMetadata = @(
+        'Key', 'Exists', 'Error',
+        'PSComputerName', 'RunspaceId', 'PSShowComputerName', 'PSSourceJobInstanceId'
+    )
 
     # Een hashtable zoekt zonder op hoofdletters te letten, net zoals Windows zelf.
     $desiredByKey = @{}
