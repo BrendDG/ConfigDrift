@@ -261,6 +261,19 @@ Describe 'Invoke-ConfigDriftScan' {
             Should -Invoke @closeParameters -Times 1 -Exactly -ParameterFilter { $Session.ComputerName -eq 'web2' }
         }
 
+        It 'sluit de sessies ook in een droogloop, want Remove-PSSession kent zelf -WhatIf' {
+            # Zoals binnen Repair-ConfigDrift -WhatIf: de voorkeur staat op droogloop.
+            $scopeParameters = @{ ScanParameters = @{ Path = $configurationPath; Credential = $credential } }
+            $null = InModuleScope -ModuleName 'ConfigDrift' -Parameters $scopeParameters -ScriptBlock {
+                param($ScanParameters)
+                $WhatIfPreference = $true
+                Invoke-ConfigDriftScan @ScanParameters
+            }
+
+            $closeParameters = @{ CommandName = 'Remove-PSSession'; ModuleName = 'ConfigDrift' }
+            Should -Invoke @closeParameters -Times 1 -Exactly -ParameterFilter { $WhatIf -eq $false }
+        }
+
         It 'start niets als de configuratie ongeldig is' {
             $faultyPath = Join-Path -Path $PSScriptRoot -ChildPath '..\Fixtures\fout-onbekende-rol.psd1'
 

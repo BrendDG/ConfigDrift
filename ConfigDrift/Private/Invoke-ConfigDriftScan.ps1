@@ -49,7 +49,9 @@ function Invoke-ConfigDriftScan {
         }
     }
     if ($logParameters.Count -gt 0) {
-        Set-ConfigDriftLogSetting @logParameters
+        # -WhatIf:$false: een scan wijzigt niets op de servers, dus ook in een droogloop van
+        # Repair-ConfigDrift moet hij gewoon zijn werk doen.
+        Set-ConfigDriftLogSetting @logParameters -WhatIf:$false
     }
 
     $plugins = @(Get-ConfigDriftPlugin)
@@ -154,7 +156,8 @@ function Invoke-ConfigDriftScan {
         # Altijd opruimen, ook als er halverwege iets misloopt of de gebruiker Ctrl+C drukt.
         $openSessions = @($connections.Session | Where-Object -FilterScript { $null -ne $_ })
         if ($openSessions.Count -gt 0) {
-            Remove-PSSession -Session $openSessions
+            # Ook in een droogloop: Remove-PSSession kent zelf -WhatIf en zou dan niets sluiten.
+            Remove-PSSession -Session $openSessions -WhatIf:$false -Confirm:$false
         }
     }
 
