@@ -78,11 +78,14 @@
         #
         # Velden:
         #   Name          de pakketnaam zoals Chocolatey die kent
-        #   RegistryName  optioneel: de naam in het register, jokertekens toegelaten. Nodig als
-        #                 die verschilt van Name. 7zip heet er "7-Zip 26.06 (x64)"; met het
-        #                 patroon "7-Zip*" blijft dat ook na een update kloppen.
-        #                 Ontbreekt het veld, dan wordt Name gebruikt.
+        #   RegistryName  VERPLICHT: het patroon waaronder het pakket in het register staat,
+        #                 jokertekens toegelaten. Er wordt nooit gegokt: de namen verschillen echt.
+        #                 7zip heet er "7-Zip 26.06 (x64)"; het patroon "7-Zip*" blijft ook na een
+        #                 update kloppen, want de versie zit mee in die naam.
         #   Version       optioneel: de gewenste versie, in de schrijfwijze van Chocolatey
+        #
+        # Voor het installeren moet Chocolatey op de server staan. Ontbreekt het, dan installeert
+        # ConfigDrift het eerst zelf, buiten de gewone volgorde van correcties om.
         Software = @(
             @{ Name = '7zip'; RegistryName = '7-Zip*'; Version = '26.6.0' }
         )
@@ -111,7 +114,8 @@
                 }
             )
             Software = @(
-                @{ Name = 'git'; DependsOn = @('Software:7zip') }
+                # Git for Windows staat in het register als "Git", zonder versie in de naam.
+                @{ Name = 'git'; RegistryName = 'Git'; DependsOn = @('Software:7zip') }
             )
         }
 

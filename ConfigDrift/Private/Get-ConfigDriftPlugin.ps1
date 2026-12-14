@@ -9,6 +9,10 @@ function Get-ConfigDriftPlugin {
         een fout. ConfigDrift.psm1 roept deze functie aan bij het importeren, zodat zo'n fout
         meteen bovenkomt en niet pas tijdens een scan.
 
+        Een plugin mag daarnaast een vierde functie leveren: Initialize-ConfigDrift<Type>State.
+        Die bereidt een server voor, vóór er iets van dat type gecorrigeerd wordt. Ze is optioneel:
+        InitializeFunction is leeg als de plugin ze niet heeft.
+
         Een map zonder enig .ps1-bestand is een plugin die nog gebouwd moet worden. Die wordt
         overgeslagen.
 
@@ -34,10 +38,15 @@ function Get-ConfigDriftPlugin {
 
         $type = $folder.Name
         $plugin = [pscustomobject]@{
-            Type         = $type
-            GetFunction  = "Get-ConfigDrift${type}State"
-            TestFunction = "Test-ConfigDrift${type}State"
-            SetFunction  = "Set-ConfigDrift${type}State"
+            Type               = $type
+            GetFunction        = "Get-ConfigDrift${type}State"
+            TestFunction       = "Test-ConfigDrift${type}State"
+            SetFunction        = "Set-ConfigDrift${type}State"
+            InitializeFunction = $null
+        }
+
+        if (Test-Path -Path "Function:\Initialize-ConfigDrift${type}State") {
+            $plugin.InitializeFunction = "Initialize-ConfigDrift${type}State"
         }
 
         $missing = foreach ($functionName in $plugin.GetFunction, $plugin.TestFunction, $plugin.SetFunction) {
