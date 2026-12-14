@@ -17,8 +17,14 @@ Describe 'Initialize-ConfigDriftSoftwareState' {
         $script:installed = $false
         Mock -CommandName 'Test-Path' -ModuleName 'ConfigDrift' -MockWith { $script:installed }
         Mock -CommandName 'Set-ExecutionPolicy' -ModuleName 'ConfigDrift'
-        Mock -CommandName 'Invoke-RestMethod' -ModuleName 'ConfigDrift' -MockWith { '# installatiescript' }
-        Mock -CommandName 'Invoke-Expression' -ModuleName 'ConfigDrift' -MockWith { $script:installed = $true }
+        # Het nagebootste installatiescript doet wat het echte deed: het zet een eigen $result.
+        Mock -CommandName 'Invoke-RestMethod' -ModuleName 'ConfigDrift' -MockWith {
+            '$result = "van het installatiescript"; $script:testInstalled = $true'
+        }
+        Mock -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -MockWith {
+            & $ScriptBlock
+            $script:installed = $true
+        }
     }
 
     It 'doet niets als Chocolatey er al staat, zoals op web1' {
@@ -44,12 +50,21 @@ Describe 'Initialize-ConfigDriftSoftwareState' {
         }
     }
 
+    It 'laat het installatiescript niet aan de eigen variabelen komen' {
+        # Het nagebootste script zet een eigen $result. Bleef dat in de functie hangen, dan zou
+        # het resultaat hieronder een tekst zijn in plaats van een object met Installed.
+        $result = Invoke-TestBootstrap
+
+        $result.Installed | Should -BeTrue
+        $result.Error | Should -BeNullOrEmpty
+    }
+
     It 'installeert niets met -WhatIf' {
         $result = Invoke-TestBootstrap -WhatIf
 
         $result.Changed | Should -BeFalse
         Should -Invoke -CommandName 'Invoke-RestMethod' -ModuleName 'ConfigDrift' -Times 0 -Exactly
-        Should -Invoke -CommandName 'Invoke-Expression' -ModuleName 'ConfigDrift' -Times 0 -Exactly
+        Should -Invoke -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -Times 0 -Exactly
     }
 
     It 'geeft een mislukte download terug als data' {
@@ -62,7 +77,7 @@ Describe 'Initialize-ConfigDriftSoftwareState' {
     }
 
     It 'meldt het als de installatie afloopt zonder choco.exe' {
-        Mock -CommandName 'Invoke-Expression' -ModuleName 'ConfigDrift'
+        Mock -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift'
 
         $result = Invoke-TestBootstrap
 

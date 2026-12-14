@@ -53,7 +53,11 @@ function Initialize-ConfigDriftSoftwareState {
             [System.Net.ServicePointManager]::SecurityProtocol =
                 [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
             $installScript = Invoke-RestMethod -Uri 'https://community.chocolatey.org/install.ps1' -UseBasicParsing
-            Invoke-Expression -Command $installScript
+
+            # De officiële instructies gebruiken Invoke-Expression, maar dat voert het script uit
+            # met de variabelen van deze functie: het installatiescript overschreef zo $result.
+            # Invoke-Command geeft het script een eigen ruimte, zodat het daar niet aan kan.
+            Invoke-Command -ScriptBlock ([scriptblock]::Create($installScript))
 
             $result.Installed = Test-Path -LiteralPath $chocolateyExe
             $result.Changed = $result.Installed
