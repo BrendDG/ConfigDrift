@@ -143,7 +143,7 @@ Publiek, en dat blijven er precies vier:
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Invoke-ConfigDriftScan`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Invoke-ConfigDriftScan`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`, `Invoke-ConfigDriftCorrection`, `New-ConfigDriftCorrectionResult`, `Test-ConfigDriftHighImpact`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
@@ -156,6 +156,7 @@ Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
   - Met `-IncludeUnexpected $true` geeft ze ook terug wat niet gevraagd is. Dat is nodig voor de modus Strict.
 - `Test-ConfigDrift<Type>State` krijgt gewenste en werkelijke toestand mee en geeft bevindingen terug. Draait lokaal, gebruikt `Compare-ConfigDriftResource`, vergelijkt niet zelf.
 - `Set-ConfigDrift<Type>State` zet één bevinding recht. Draait op de server. Heeft `SupportsShouldProcess` zodat `-WhatIf` en `-Confirm` werken.
+- Optioneel `Initialize-ConfigDrift<Type>State`: bereidt een server voor, vóór er iets van dat type gecorrigeerd wordt. Draait op de server. De softwareplugin installeert er Chocolatey mee.
 
 De kern mag **nooit** een plugin bij naam kennen. Plugins worden gevonden via de mapstructuur. Bij het laden wordt gecontroleerd dat elke pluginmap de drie functies levert; ontbreekt er één, dan volgt een duidelijke fout. Een nieuw type toevoegen mag geen wijziging aan de kern vereisen.
 

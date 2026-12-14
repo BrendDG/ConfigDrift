@@ -73,7 +73,7 @@ function New-ConfigDriftSession {
                 $errorMessage = "Geen verbinding met de server. $($sessionError.Exception.Message)".Trim()
             }
             elseif (-not $remoteId) {
-                Remove-PSSession -Session $session
+                Remove-PSSession -Session $session -WhatIf:$false -Confirm:$false
                 $session = $null
                 $errorMessage = 'Geen verbinding met de server. De sessie viel meteen weer weg.'
             }
@@ -93,7 +93,7 @@ function New-ConfigDriftSession {
     catch {
         # De aanroeper krijgt de sessies nu niet in handen, dus hier zelf opruimen.
         if ($sessions.Count -gt 0) {
-            Remove-PSSession -Session $sessions
+            Remove-PSSession -Session $sessions -WhatIf:$false -Confirm:$false
         }
         throw
     }
