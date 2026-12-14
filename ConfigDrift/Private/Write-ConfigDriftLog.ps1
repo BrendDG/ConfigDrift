@@ -59,9 +59,10 @@ function Write-ConfigDriftLog {
         $folderMissing = -not [string]::IsNullOrEmpty($logFolder) -and
             -not (Test-Path -LiteralPath $logFolder -PathType Container)
         if ($folderMissing) {
-            $null = New-Item -Path $logFolder -ItemType Directory -Force -ErrorAction Stop
+            $null = New-Item -Path $logFolder -ItemType Directory -Force -WhatIf:$false -ErrorAction Stop
         }
-        Add-Content -LiteralPath $logSetting.Path -Value $logLine -Encoding utf8 -ErrorAction Stop
+        # -WhatIf:$false: ook tijdens een droogloop van Repair-ConfigDrift moet er gelogd worden.
+        Add-Content -LiteralPath $logSetting.Path -Value $logLine -Encoding utf8 -WhatIf:$false -ErrorAction Stop
     }
     catch {
         $failureTemplate = "Kan niet naar het logbestand '{0}' schrijven: {1}"
