@@ -160,6 +160,12 @@ function Invoke-ConfigDriftScan {
 
     Write-ConfigDriftLog -Message "Scan afgerond, aantal bevindingen: $(@($findings).Count)."
 
+    # Op één plek, voor elke bevinding van elk type: is ze beschermd? Zo erft elke plugin de
+    # bescherming, ook een die later bijkomt.
+    foreach ($finding in $findings) {
+        $finding.Protected = Test-ConfigDriftProtected -Finding $finding -ProtectedKey $configuration.Protected
+    }
+
     # Gegroepeerd per server, in de volgorde van het configuratiebestand.
     foreach ($name in $computerNames) {
         $findings | Where-Object -Property ComputerName -EQ $name

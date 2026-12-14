@@ -31,8 +31,13 @@
     # ---- Protected (optioneel): instellingen die nooit gecorrigeerd worden ---------------
     # Elke sleutel heeft de vorm Type:Id. De WinRM-regel staat erin omdat een correctie op die
     # regel de verbinding met de server zou verbreken.
+    # Bovendien zijn alle firewallregels van WinRM (WINRM-HTTP-*) ALTIJD beschermd, ook als ze hier
+    # niet staan: dat zit in de code en kan via dit bestand niet uitgeschakeld worden.
+    # Een beschermde instelling wordt wel gescand en gerapporteerd, maar nooit gecorrigeerd.
     Protected = @(
         'Firewall:WINRM-HTTP-In-TCP'
+        # De WinRM-service zelf: zonder die service is de server even onbereikbaar als zonder regel.
+        'Service:WinRM'
     )
 
     # ---- Hosts (verplicht): de servers en hun rollen -------------------------------------
@@ -96,8 +101,14 @@
             Service = @(
                 @{ Name = 'RemoteRegistry'; Status = 'Stopped'; StartType = 'Disabled'; Severity = 'High' }
             )
+            # Firewall: een regel met enkel Name wordt enkel op naam gecontroleerd. Met LocalPort,
+            # Protocol, Direction en Action worden ook die vergeleken. Een regel moet altijd
+            # ingeschakeld zijn. Om een ontbrekende regel aan te maken, zijn die vier velden nodig.
             Firewall = @(
-                @{ Name = 'HTTP-In'; LocalPort = 80; Protocol = 'TCP'; Direction = 'Inbound'; Action = 'Allow' }
+                @{
+                    Name = 'ConfigDrift-HTTP-In'; LocalPort = 80; Protocol = 'TCP'
+                    Direction = 'Inbound'; Action = 'Allow'
+                }
             )
             Software = @(
                 @{ Name = 'git'; DependsOn = @('Software:7zip') }
@@ -108,6 +119,10 @@
             # De fileserver deelt mappen via de Server-service (SMB).
             Service = @(
                 @{ Name = 'LanmanServer'; Status = 'Running'; StartType = 'Automatic'; Severity = 'Critical' }
+            )
+            # De ingebouwde Windows-regel die SMB (poort 445) doorlaat, zodat de shares bereikbaar zijn.
+            Firewall = @(
+                @{ Name = 'FPS-SMB-In-TCP'; LocalPort = 445; Protocol = 'TCP'; Direction = 'Inbound'; Action = 'Allow' }
             )
         }
     }
