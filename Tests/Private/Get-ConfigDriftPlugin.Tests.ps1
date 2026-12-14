@@ -37,6 +37,14 @@ Describe 'Get-ConfigDriftPlugin' {
         $plugin.SetFunction | Should -Be 'Set-ConfigDriftRegistryState'
     }
 
+    It 'vindt de optionele vierde functie van de softwareplugin, en laat ze leeg bij de registerplugin' {
+        $plugins = InModuleScope -ModuleName 'ConfigDrift' -ScriptBlock { Get-ConfigDriftPlugin }
+
+        ($plugins | Where-Object -Property Type -EQ 'Software').InitializeFunction |
+            Should -Be 'Initialize-ConfigDriftSoftwareState'
+        ($plugins | Where-Object -Property Type -EQ 'Registry').InitializeFunction | Should -BeNullOrEmpty
+    }
+
     It 'slaat een map zonder .ps1-bestanden over' {
         $null = New-Item -Path "$TestDrive\leeg\Nieuw" -ItemType Directory -Force
 
