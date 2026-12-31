@@ -14,7 +14,8 @@ Dit is een schoolproject dat mondeling verdedigd wordt, dus **elk stuk code moet
 
 ### Auteurschap
 
-- Commits staan **uitsluitend op naam van de student**. Zet nooit een co-auteur, geen `Co-Authored-By`-regel, geen verwijzing naar een AI-assistent, geen "generated with"-regel, geen emoji-ondertekening. Niet in commitboodschappen, niet in pull requests, niet in bestandsheaders, niet in de documentatie.
+- Commits staan **uitsluitend op naam van de student**. Zet nooit een co-auteur, geen `Co-Authored-By`-regel, geen verwijzing naar een AI-assistent, geen "generated with"-regel, geen emoji-ondertekening. Niet in commitboodschappen, niet in pull requests, niet in bestandsheaders.
+- De **README** heeft wel een deel "Gebruik van Claude Code", op vraag van de docent. De student schrijft dat zelf: vul er nooit iets in.
 - Dit geldt ook bij een **merge, rebase of squash**: voeg bij het samenvoegen van commits geen auteurs toe en behoud enkel de student als auteur.
 
 ### Branches
