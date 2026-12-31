@@ -22,12 +22,18 @@ function Write-ConfigDriftCorrectionLog {
 
     .PARAMETER Correction
         De resultaatregel, zoals New-ConfigDriftCorrectionResult ze teruggeeft.
+
+    .PARAMETER Action
+        Waarmee de regel begint: Correctie, of Terugzetten voor Restore-ConfigDrift.
     #>
     [CmdletBinding()]
     [OutputType([void])]
     param(
         [Parameter(Mandatory)]
-        [object]$Correction
+        [object]$Correction,
+
+        [ValidateSet('Correctie', 'Terugzetten')]
+        [string]$Action = 'Correctie'
     )
 
     $previousText = ConvertTo-ConfigDriftValueText -Value $Correction.PreviousValue
@@ -45,25 +51,20 @@ function Write-ConfigDriftCorrectionLog {
         $measuredAt = $Correction.MeasuredAt.ToString('yyyy-MM-dd HH:mm:ss', [cultureinfo]::InvariantCulture)
     }
 
-    # Elk stuk is al geldige JSON, dus aan elkaar gezet is het geheel dat ook.
-    $fields = [ordered]@{
-        ComputerName  = ConvertTo-ConfigDriftValueText -Value $Correction.ComputerName
-        Key           = ConvertTo-ConfigDriftValueText -Value "$($Correction.Type):$($Correction.Id)"
-        PreviousValue = $previousText
-        NewValue      = $newText
-        MeasuredAt    = ConvertTo-ConfigDriftValueText -Value $measuredAt
-        Changed       = ConvertTo-ConfigDriftValueText -Value $Correction.Changed
-        Reason        = ConvertTo-ConfigDriftValueText -Value $reason
-    }
-    $pairs = foreach ($name in $fields.Keys) {
-        '"{0}":{1}' -f $name, $fields[$name]
-    }
-    $json = '{' + ($pairs -join ',') + '}'
+    $json = ConvertTo-ConfigDriftRecordText -Field ([ordered]@{
+            ComputerName  = $Correction.ComputerName
+            Key           = "$($Correction.Type):$($Correction.Id)"
+            PreviousValue = $Correction.PreviousValue
+            NewValue      = $Correction.NewValue
+            MeasuredAt    = $measuredAt
+            Changed       = $Correction.Changed
+            Reason        = $reason
+        })
 
-    if ($Correction.Outcome -eq 'Corrected') {
-        Write-ConfigDriftLog -Message "Correctie gelukt: $json" -Level 'Info' -Force
+    if ($Correction.Outcome -in 'Corrected', 'Restored') {
+        Write-ConfigDriftLog -Message "$Action gelukt: $json" -Level 'Info' -Force
     }
     else {
-        Write-ConfigDriftLog -Message "Correctie mislukt: $json" -Level 'Warning' -Force
+        Write-ConfigDriftLog -Message "$Action mislukt: $json" -Level 'Warning' -Force
     }
 }

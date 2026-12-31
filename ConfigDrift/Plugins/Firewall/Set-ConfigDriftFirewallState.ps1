@@ -12,6 +12,8 @@ function Set-ConfigDriftFirewallState {
         - de regel staat niet in de configuratie (modus Strict): ze wordt UITGESCHAKELD, niet
           verwijderd. Zo kan ze met één commando terug aangezet worden als het een vergissing was.
 
+        - de bevinding heeft Remove = True, zoals bij Restore-ConfigDrift: de regel wordt verwijderd
+
         Een beschermde bevinding wordt altijd geweigerd, met de reden in Error. Dat is een
         tweede slot bovenop de scan, die al aangeeft welke bevindingen beschermd zijn.
 
@@ -51,7 +53,18 @@ function Set-ConfigDriftFirewallState {
 
         $rule = Get-NetFirewallRule -Name $Finding.Id -ErrorAction SilentlyContinue
 
-        if ($null -eq $desired) {
+        if ($Finding.Remove -eq $true) {
+            # Terugzetten van een regel die er voor de correctie niet was: verwijderen. Enkel
+            # Restore-ConfigDrift zet Remove, dus een gewone correctie verwijdert nooit een regel.
+            if ($Finding.Id -match '[\*\?\[\]]') {
+                throw "De regelnaam '$($Finding.Id)' bevat jokertekens en wordt daarom niet verwijderd."
+            }
+            if ($null -ne $rule -and $PSCmdlet.ShouldProcess("Firewallregel $($Finding.Id)", 'Verwijderen')) {
+                Remove-NetFirewallRule -Name $Finding.Id -Confirm:$false -ErrorAction Stop
+                $result.Changed = $true
+            }
+        }
+        elseif ($null -eq $desired) {
             # Staat op de server, maar niet in de configuratie.
             if ($null -ne $rule -and $PSCmdlet.ShouldProcess("Firewallregel $($Finding.Id)", 'Uitschakelen')) {
                 Disable-NetFirewallRule -Name $Finding.Id -Confirm:$false -ErrorAction Stop
@@ -76,7 +89,7 @@ function Set-ConfigDriftFirewallState {
                     Action      = $desired.Action
                     Protocol    = $desired.Protocol
                     LocalPort   = $desired.LocalPort
-                    Enabled     = 'True'
+                    Enabled     = if ($desired.Enabled) { "$($desired.Enabled)" } else { 'True' }
                     ErrorAction = 'Stop'
                 }
                 $null = New-NetFirewallRule @newParameters

@@ -133,18 +133,19 @@ De hoofdmap van de repo bevat de modulemap `ConfigDrift/` en daarnaast alles wat
 
 ## Functienamen
 
-Publiek, en dat blijven er precies vier:
+Publiek. De eerste vier vormen het MVP; de vijfde hoort bij extra 1 uit het voorstel, de momentopname:
 
 | Functie | Doet |
 |---|---|
 | `Get-ConfigDriftConfiguration` | Leest en valideert een `.psd1`-configuratie |
 | `Test-ConfigDriftConfiguration` | Valideert zonder te scannen, voor snelle controle |
 | `Get-ConfigDriftReport` | Scant de servers en geeft een rapport terug: de bevindingen, met totalen per server en per type en het nalevingspercentage. Kan ook bestaande bevindingen samenvatten |
-| `Repair-ConfigDrift` | Zet afwijkingen recht, in de juiste volgorde |
+| `Repair-ConfigDrift` | Zet afwijkingen recht, in de juiste volgorde, en bewaart vooraf een momentopname |
+| `Restore-ConfigDrift` | Zet een momentopname terug. Hoort bij **extra 1**. Enkel register en firewall |
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Initialize-ConfigDriftLog`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Invoke-ConfigDriftScan`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`, `Invoke-ConfigDriftCorrection`, `New-ConfigDriftCorrectionResult`, `Test-ConfigDriftHighImpact`, `ConvertTo-ConfigDriftValueText`, `Write-ConfigDriftCorrectionLog`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Initialize-ConfigDriftLog`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Invoke-ConfigDriftScan`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`, `Invoke-ConfigDriftCorrection`, `New-ConfigDriftCorrectionResult`, `Test-ConfigDriftHighImpact`, `ConvertTo-ConfigDriftValueText`, `ConvertTo-ConfigDriftRecordText`, `Write-ConfigDriftCorrectionLog`, `New-ConfigDriftSnapshotPath`, `Write-ConfigDriftSnapshot`, `Import-ConfigDriftSnapshot`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
@@ -159,6 +160,7 @@ Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 - `Set-ConfigDrift<Type>State` zet één bevinding recht. Draait op de server. Heeft `SupportsShouldProcess` zodat `-WhatIf` en `-Confirm` werken.
   - Geeft `Changed` en `Error` terug. Stelt ze iets in dat niet in de bevinding staat, zoals bij een onverwachte firewallregel, dan ook `NewValue`.
 - Optioneel `Initialize-ConfigDrift<Type>State`: bereidt een server voor, vóór er iets van dat type gecorrigeerd wordt. Draait op de server. De softwareplugin installeert er Chocolatey mee.
+- Optioneel `Get-ConfigDrift<Type>RestoreLimit`: zegt of `Restore-ConfigDrift` dit type kan terugzetten. Geeft niets terug als dat kan, en anders de reden. Draait lokaal. Zonder deze functie kan het niet. De `Set`-functie moet dan ook een bevinding met `Remove = $true` aankunnen: de instelling verwijderen.
 
 De kern mag **nooit** een plugin bij naam kennen. Plugins worden gevonden via de mapstructuur. Bij het laden wordt gecontroleerd dat elke pluginmap de drie functies levert; ontbreekt er één, dan volgt een duidelijke fout. Een nieuw type toevoegen mag geen wijziging aan de kern vereisen.
 
@@ -268,6 +270,7 @@ Bij services betekent `Missing` dat de service niet bestaat, en `Drifted` dat ze
 | Server onbereikbaar | Loggen, server overslaan, scan loopt door. Elke instelling van die server wordt een bevinding met `State = Error` en `Severity = High` |
 | Type zonder plugin | Loggen, bevindingen met `State = Error`, scan loopt door |
 | Instelling niet leesbaar | Bevinding met `State = Error`, scan loopt door |
+| Momentopname niet te schrijven | De correctie gaat niet door en staat als mislukt in de uitvoer |
 | Correctie mislukt | Loggen, volgende correctie gaat door, resultaat in de uitvoer |
 | Beschermde instelling | Overslaan met reden, zichtbaar in de uitvoer |
 

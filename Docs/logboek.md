@@ -491,6 +491,29 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 > - 31 december: `feat(correctie): log de vorige en de nieuwe waarde van elke correctie`
 > - 31 december: `test(correctie): dek de vorige waarde in log, uitvoer en droogloop af`
 
+## 18. Momentopname en terugzetten
+
+- Wat doet dit onderdeel?
+  - `Repair-ConfigDrift` bewaart vlak vóór elke correctie de vorige toestand in een momentopname. `Restore-ConfigDrift` leest dat bestand in en zet registerwaarden en firewallregels terug.
+- Waarom is het zo gebouwd?
+  - Er wordt eerst bewaard en dan pas gewijzigd. Lukt het bewaren niet, dan gaat de correctie niet door, want ze zou niet terug te draaien zijn. De waarden komen uit dezelfde hulpfunctie als het log. Terugzetten gebeurt in omgekeerde volgorde en via de bestaande `Set`-functies van de plugins, en respecteert ook de beschermde lijst.
+- Welk alternatief heb ik niet gekozen, en waarom niet?
+  - Ook software terugzetten. De momentopname kent enkel naam en versie. De oude versie is misschien niet meer te krijgen, en de installatiekeuzes zijn nergens bewaard. Het resultaat kan dus anders zijn dan voordien. Software wordt wel bewaard, maar terugzetten wordt geweigerd met die reden.
+
+> **Feitelijke gegevens**
+>
+> Bestanden:
+>
+> - `ConfigDrift/Public/Restore-ConfigDrift.ps1`
+> - `ConfigDrift/Private/New-ConfigDriftSnapshotPath.ps1`
+> - `ConfigDrift/Private/Write-ConfigDriftSnapshot.ps1`
+> - `ConfigDrift/Private/Import-ConfigDriftSnapshot.ps1`
+> - `ConfigDrift/Private/ConvertTo-ConfigDriftRecordText.ps1`
+> - `ConfigDrift/Plugins/Registry/Get-ConfigDriftRegistryRestoreLimit.ps1`
+> - `ConfigDrift/Plugins/Firewall/Get-ConfigDriftFirewallRestoreLimit.ps1`
+> - `ConfigDrift/Plugins/Software/Get-ConfigDriftSoftwareRestoreLimit.ps1`
+> - `Tests/Public/Restore-ConfigDrift.Tests.ps1`
+
 ## DSC, Group Policy en winget
 
 Nog uit te testen en in te vullen.

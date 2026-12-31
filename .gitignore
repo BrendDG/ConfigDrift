@@ -2,6 +2,10 @@
 *.log
 logs/
 
+# Momentopnamen van Repair-ConfigDrift: bevatten waarden van servers
+snapshots/
+snapshot-*.jsonl
+
 # Uitvoer van Pester en build.ps1: wordt bij elke testrun opnieuw gemaakt
 testResults*.xml
 coverage*.xml

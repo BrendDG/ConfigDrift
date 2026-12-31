@@ -57,6 +57,8 @@ Describe 'Get-ConfigDriftConfigurationProblem' {
             Change = { $args[0].Baseline = @{ Service = @(@{ Name = 'W3SVC'; Severity = 'Hoog' }) } }
         }
         @{ Location = 'Roles.WebServer'; Change = { $args[0].Roles = @{ WebServer = 'tekst' } } }
+        @{ Location = 'Snapshot'; Change = { $args[0].Snapshot = 'tekst' } }
+        @{ Location = 'Snapshot.Path'; Change = { $args[0].Snapshot = @{ Path = '' } } }
         @{ Location = 'Logging'; Change = { $args[0].Logging = 'tekst' } }
         @{ Location = 'Logging.MinimumLevel'; Change = { $args[0].Logging = @{ MinimumLevel = 'Debug' } } }
     ) {

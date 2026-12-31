@@ -10,7 +10,7 @@ function Invoke-ConfigDriftCorrection {
         - niet bevestigd: overslaan
         - geen verbinding: mislukt
         Daarna, enkel als alles goed is: eventueel de voorbereiding van de plugin (één keer per
-        server en type), en dan de Set-functie van de plugin op de server.
+        server en type), de momentopname, en dan de Set-functie van de plugin op de server.
 
         Een fout van de server komt terug als mislukte correctie, nooit als afgebroken functie,
         zodat de volgende correctie gewoon doorgaat.
@@ -35,6 +35,9 @@ function Invoke-ConfigDriftCorrection {
 
     .PARAMETER BlockedBy
         De sleutels waarop deze instelling wacht en die niet rechtgezet zijn.
+
+    .PARAMETER SnapshotPath
+        Het bestand waarin de huidige toestand bewaard wordt vóór de correctie. Leeg: niet bewaren.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -56,7 +59,10 @@ function Invoke-ConfigDriftCorrection {
         [bool]$Proceed = $true,
 
         [AllowEmptyCollection()]
-        [string[]]$BlockedBy = @()
+        [string[]]$BlockedBy = @(),
+
+        [AllowEmptyString()]
+        [string]$SnapshotPath
     )
 
     $resultParameters = @{ Finding = $Finding }
@@ -111,6 +117,18 @@ function Invoke-ConfigDriftCorrection {
     if ($Initialized.ContainsKey($initializeKey) -and $Initialized[$initializeKey].Error) {
         return New-ConfigDriftCorrectionResult @resultParameters -Outcome 'Failed' -Reason (
             "Voorbereiding mislukt: $($Initialized[$initializeKey].Error)")
+    }
+
+    # De toestand bewaren, vlak vóór er iets wijzigt. Lukt dat niet, dan gaat de correctie niet
+    # door: anders zou er iets gewijzigd worden dat niet meer teruggedraaid kan worden.
+    if ($SnapshotPath) {
+        try {
+            Write-ConfigDriftSnapshot -Path $SnapshotPath -Finding $Finding
+        }
+        catch {
+            $reason = "De momentopname kon niet geschreven worden, dus is er niets gewijzigd: $($_.Exception.Message)"
+            return New-ConfigDriftCorrectionResult @resultParameters -Outcome 'Failed' -Reason $reason
+        }
     }
 
     # De eigenlijke correctie.

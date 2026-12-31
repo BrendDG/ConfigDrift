@@ -45,6 +45,14 @@ Describe 'Get-ConfigDriftPlugin' {
         ($plugins | Where-Object -Property Type -EQ 'Registry').InitializeFunction | Should -BeNullOrEmpty
     }
 
+    It 'zegt per plugin of ze een momentopname kan terugzetten' {
+        $plugins = InModuleScope -ModuleName 'ConfigDrift' -ScriptBlock { Get-ConfigDriftPlugin }
+
+        ($plugins | Where-Object -Property Type -EQ 'Registry').RestoreFunction |
+            Should -Be 'Get-ConfigDriftRegistryRestoreLimit'
+        ($plugins | Where-Object -Property Type -EQ 'Service').RestoreFunction | Should -BeNullOrEmpty
+    }
+
     It 'slaat een map zonder .ps1-bestanden over' {
         $null = New-Item -Path "$TestDrive\leeg\Nieuw" -ItemType Directory -Force
 

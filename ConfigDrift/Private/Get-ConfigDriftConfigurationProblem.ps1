@@ -26,7 +26,7 @@ function Get-ConfigDriftConfigurationProblem {
     )
 
     $requiredBlocks = @('Comparison', 'Hosts', 'Baseline', 'Roles')
-    $optionalBlocks = @('Meta', 'Logging', 'Protected')
+    $optionalBlocks = @('Meta', 'Logging', 'Snapshot', 'Protected')
     $modes = @('Strict', 'Lenient')
     $levels = @('Info', 'Warning', 'Error')
 
@@ -137,6 +137,18 @@ function Get-ConfigDriftConfigurationProblem {
         foreach ($key in @($Configuration['Protected'])) {
             Get-ConfigDriftKeyProblem -Key ([string]$key) -Location "Protected[$index]" -KnownType $KnownType
             $index++
+        }
+    }
+
+    # --- Snapshot: een map als tekst ---
+    if ($Configuration.ContainsKey('Snapshot')) {
+        $snapshot = $Configuration['Snapshot']
+        if ($snapshot -isnot [hashtable]) {
+            New-ConfigDriftProblem -Location 'Snapshot' -Message 'Dit blok moet een hashtable zijn: @{ ... }.'
+        }
+        elseif ($snapshot['Path'] -isnot [string] -or [string]::IsNullOrWhiteSpace($snapshot['Path'])) {
+            $message = 'Geef met Path de map op waarin de momentopnamen komen.'
+            New-ConfigDriftProblem -Location 'Snapshot.Path' -Message $message
         }
     }
 

@@ -51,6 +51,11 @@ Describe 'Repair-ConfigDrift' {
         # Wat de nagebootste scan vindt, en welke Set-aanroepen er echt gebeurd zijn.
         $script:scanFindings = @()
         $script:executed = [System.Collections.Generic.List[string]]::new()
+        # Momentopnamen van deze tests horen niet in de echte map.
+        InModuleScope -ModuleName 'ConfigDrift' -Parameters @{ LogPath = "$TestDrive\logs\test.log" } -ScriptBlock {
+            param($LogPath)
+            Set-ConfigDriftLogSetting -Path $LogPath
+        }
         $global:ConfigDriftTestExecuted = $script:executed
 
         Mock -CommandName 'Write-ConfigDriftLog' -ModuleName 'ConfigDrift'
@@ -326,6 +331,104 @@ Describe 'Repair-ConfigDrift' {
             $text = Get-Content -Path $script:logPath -Raw
             $text | Should -Match 'verborgen'
             $text | Should -Not -Match 'Geheim1'
+        }
+    }
+
+    Context 'de momentopname' {
+        BeforeEach {
+            # Elke test krijgt een eigen map voor de momentopnamen.
+            $script:snapshotFolder = Join-Path -Path $TestDrive -ChildPath ([guid]::NewGuid().Guid)
+            $snapshotConfiguration = "$TestDrive\momentopname.psd1"
+            $snapshotBlock = "Snapshot = @{ Path = '$script:snapshotFolder' }`n    Comparison"
+            $content = (Get-Content -Path $configurationPath -Raw) -replace 'Comparison', $snapshotBlock
+            Set-Content -Path $snapshotConfiguration -Value $content
+            $script:snapshotParameters = @{ Path = $snapshotConfiguration; Credential = $credential }
+
+            $script:finding = New-TestFinding -Id 'los'
+            $script:finding.ActualValue = [pscustomobject]@{ Name = 'los'; Value = 'Oud'; ValueType = 'String' }
+            $script:finding.DesiredValue = [pscustomobject]@{ Name = 'los'; Value = 'Nieuw' }
+
+            function Read-TestSnapshot {
+                Get-ChildItem -Path $script:snapshotFolder -ErrorAction SilentlyContinue |
+                    Get-Content | ConvertFrom-Json
+            }
+        }
+
+        It 'schrijft de vorige toestand weg vóór de wijziging' {
+            # Op het moment dat de Set-functie draait, moet het bestand er al staan.
+            $script:savedBefore = $null
+            Mock -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -RemoveParameterType 'Session' -MockWith {
+                $script:savedBefore = Read-TestSnapshot
+                [pscustomobject]@{ Changed = $true; Error = $null }
+            }
+
+            $result = $script:finding | Repair-ConfigDrift @snapshotParameters
+
+            $script:savedBefore.ComputerName | Should -Be 'web1'
+            $script:savedBefore.Key | Should -Be 'Registry:los'
+            $script:savedBefore.PreviousValue.Value | Should -Be 'Oud'
+            $script:savedBefore.PreviousValue.ValueType | Should -Be 'String'
+            $script:savedBefore.SavedAt | Should -Not -BeNullOrEmpty
+            $result.SnapshotPath | Should -Exist
+        }
+
+        It 'zet alle correcties van één ronde in één bestand, en een volgende ronde in een ander' {
+            $findings = @((New-TestFinding -Id 'a'), (New-TestFinding -Id 'los'))
+
+            $first = $findings | Repair-ConfigDrift @snapshotParameters
+            $second = $findings | Repair-ConfigDrift @snapshotParameters
+
+            @(Get-Content -Path $first.SnapshotPath) | Should -HaveCount 2
+            $second.SnapshotPath | Should -Not -Be $first.SnapshotPath
+        }
+
+        It 'schrijft met -WhatIf geen momentopname' {
+            $result = $script:finding | Repair-ConfigDrift @snapshotParameters -WhatIf
+
+            $script:snapshotFolder | Should -Not -Exist
+            $result.SnapshotPath | Should -BeNullOrEmpty
+        }
+
+        It 'laat na een mislukte correctie een bruikbare momentopname achter' {
+            $script:finding.Id = 'faalt'
+
+            $result = $script:finding | Repair-ConfigDrift @snapshotParameters
+
+            $result.Corrections[0].Outcome | Should -Be 'Failed'
+            $path = $result.SnapshotPath
+            $entry = InModuleScope -ModuleName 'ConfigDrift' -Parameters @{ Path = $path } -ScriptBlock {
+                param($Path)
+                Import-ConfigDriftSnapshot -Path $Path
+            }
+            $entry.Id | Should -Be 'faalt'
+            $entry.PreviousValue.Value | Should -Be 'Oud'
+        }
+
+        It 'wijzigt niets als de momentopname niet geschreven kan worden' {
+            # Een bestand op de plaats van de map: aanmaken mislukt altijd.
+            Set-Content -Path $script:snapshotFolder -Value 'blokkeert'
+
+            $result = $script:finding | Repair-ConfigDrift @snapshotParameters
+
+            $script:executed | Should -BeNullOrEmpty
+            $result.Corrections[0].Outcome | Should -Be 'Failed'
+            $result.Corrections[0].Reason | Should -BeLike '*momentopname*niets gewijzigd*'
+        }
+
+        It 'bewaart niets van een overgeslagen instelling' {
+            $result = New-TestFinding -Id 'Beschermd' -Type 'Service' | Repair-ConfigDrift @snapshotParameters
+
+            $result.SnapshotPath | Should -BeNullOrEmpty
+        }
+
+        It 'kiest standaard de map snapshots naast het logbestand' {
+            $path = InModuleScope -ModuleName 'ConfigDrift' -ScriptBlock {
+                $logSetting = [pscustomobject]@{ Path = 'C:\x\logs\a.log' }
+                Mock -CommandName 'Get-ConfigDriftLogSetting' -MockWith { $logSetting }
+                New-ConfigDriftSnapshotPath -Configuration ([pscustomobject]@{ Snapshot = @{} })
+            }
+
+            $path | Should -Match '^C:\\x\\logs\\snapshots\\snapshot-\d{8}-\d{6}-\d{3}\.jsonl$'
         }
     }
 

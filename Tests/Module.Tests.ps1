@@ -4,10 +4,10 @@ BeforeAll {
 }
 
 Describe 'Module ConfigDrift' {
-    It 'exporteert enkel de vier afgesproken publieke functies' {
+    It 'exporteert enkel de vijf afgesproken publieke functies' {
         $allowed = @(
             'Get-ConfigDriftConfiguration', 'Test-ConfigDriftConfiguration',
-            'Get-ConfigDriftReport', 'Repair-ConfigDrift'
+            'Get-ConfigDriftReport', 'Repair-ConfigDrift', 'Restore-ConfigDrift'
         )
 
         $exported = (Get-Command -Module 'ConfigDrift').Name

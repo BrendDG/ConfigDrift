@@ -6,6 +6,7 @@ function New-ConfigDriftCorrectionResult {
     .DESCRIPTION
         Outcome is een van:
         - Corrected  rechtgezet
+        - Restored   teruggezet door Restore-ConfigDrift
         - Failed     geprobeerd, maar mislukt; de reden staat in Reason
         - Skipped    bewust niet geprobeerd; de reden staat in Reason
         - Declined   niet bevestigd bij -Confirm
@@ -38,7 +39,7 @@ function New-ConfigDriftCorrectionResult {
         [object]$Finding,
 
         [Parameter(Mandatory)]
-        [ValidateSet('Corrected', 'Failed', 'Skipped', 'Declined', 'WhatIf')]
+        [ValidateSet('Corrected', 'Restored', 'Failed', 'Skipped', 'Declined', 'WhatIf')]
         [string]$Outcome,
 
         [AllowNull()]

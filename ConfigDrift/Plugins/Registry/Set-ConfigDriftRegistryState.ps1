@@ -6,7 +6,8 @@ function Set-ConfigDriftRegistryState {
         Zet één registerwaarde op de gewenste waarde.
 
     .DESCRIPTION
-        Maakt de registersleutel aan als die nog niet bestaat. Geeft één object terug:
+        Maakt de registersleutel aan als die nog niet bestaat. Heeft de bevinding Remove = True, zoals
+        bij Restore-ConfigDrift, dan wordt de waarde verwijderd. Geeft één object terug:
         - Type en Id  de instelling
         - Changed     of er echt iets gewijzigd is
         - Error       de foutmelding als de correctie mislukte, anders leeg
@@ -35,6 +36,29 @@ function Set-ConfigDriftRegistryState {
     }
 
     try {
+        # Terugzetten van een waarde die er voor de correctie niet was: verwijderen. Enkel
+        # Restore-ConfigDrift zet Remove, dus een gewone correctie verwijdert nooit iets.
+        if ($Finding.Remove -eq $true) {
+            $current = $Finding.ActualValue
+            if ($current.Path -notlike 'HKLM:\*' -or -not $current.Name -or $current.Name -eq '(Default)') {
+                throw "De waarde '$($Finding.Id)' kan niet automatisch verwijderd worden."
+            }
+            $exists = (Test-Path -LiteralPath $current.Path -ErrorAction Stop) -and
+                (Get-Item -LiteralPath $current.Path -ErrorAction Stop).GetValueNames() -contains $current.Name
+            $target = '{0}\{1}' -f $current.Path, $current.Name
+            if ($exists -and $PSCmdlet.ShouldProcess($target, 'Registerwaarde verwijderen')) {
+                $removeParameters = @{
+                    LiteralPath = $current.Path
+                    Name        = $current.Name
+                    Confirm     = $false
+                    ErrorAction = 'Stop'
+                }
+                Remove-ItemProperty @removeParameters
+                $result.Changed = $true
+            }
+            return [pscustomobject]$result
+        }
+
         if ($desired.Path -notlike 'HKLM:\*') {
             throw "Het pad '$($desired.Path)' ligt niet onder HKLM:\."
         }
