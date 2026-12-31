@@ -42,17 +42,7 @@ function Invoke-ConfigDriftScan {
     $configuration = Get-ConfigDriftConfiguration -Path $Path
 
     # Vanaf hier loggen zoals de configuratie het vraagt.
-    $logParameters = @{}
-    foreach ($field in 'Path', 'MinimumLevel') {
-        if ($configuration.Logging[$field]) {
-            $logParameters[$field] = $configuration.Logging[$field]
-        }
-    }
-    if ($logParameters.Count -gt 0) {
-        # -WhatIf:$false: een scan wijzigt niets op de servers, dus ook in een droogloop van
-        # Repair-ConfigDrift moet hij gewoon zijn werk doen.
-        Set-ConfigDriftLogSetting @logParameters -WhatIf:$false
-    }
+    Initialize-ConfigDriftLog -Configuration $configuration
 
     $plugins = @(Get-ConfigDriftPlugin)
     $computerNames = @($configuration.Hosts.Name)
