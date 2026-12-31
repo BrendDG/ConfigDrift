@@ -16,7 +16,7 @@ Ze controleert vier soorten instellingen: **services**, **registerwaarden** (ond
 - [Het configuratiebestand](#het-configuratiebestand)
 - [Gebruik](#gebruik)
 - [Strict en Lenient](#strict-en-lenient)
-- [Een correctie met de hand terugdraaien](#een-correctie-met-de-hand-terugdraaien)
+- [Een correctie terugdraaien](#een-correctie-terugdraaien)
 - [Een nieuwe plugin toevoegen](#een-nieuwe-plugin-toevoegen)
 - [Testen en de pijplijn](#testen-en-de-pijplijn)
 - [Het testlab](#het-testlab)
@@ -54,7 +54,7 @@ Heb je de code als ZIP-bestand gedownload, dan blokkeert Windows de scripts. Hef
 Get-ChildItem -Recurse | Unblock-File
 ```
 
-Controleer of het gelukt is. Je hoort deze vier functies te zien:
+Controleer of het gelukt is. Je hoort deze vijf functies te zien:
 
 ```powershell
 Get-Command -Module ConfigDrift
@@ -66,6 +66,7 @@ Get-Command -Module ConfigDrift
 | `Get-ConfigDriftConfiguration` | Leest een configuratiebestand in als object |
 | `Get-ConfigDriftReport` | Scant de servers en geeft een rapport terug |
 | `Repair-ConfigDrift` | Zet de afwijkingen recht |
+| `Restore-ConfigDrift` | Zet de toestand van voor een correctie terug |
 
 Uitleg bij een functie vraag je op met `Get-Help Repair-ConfigDrift -Full`.
 
@@ -132,6 +133,13 @@ Dit voorbeeld bevat elk blok en elk veld. Het volledige bestand van het testlab 
     Logging = @{
         Path         = 'C:\ConfigDrift\logs\configdrift.log'
         MinimumLevel = 'Info'
+    }
+
+    # ---- Snapshot (optioneel) -------------------------------------------------------
+    # Path  de map waarin Repair-ConfigDrift de toestand van voor elke correctie bewaart.
+    # Zonder dit blok is het de map snapshots naast het logbestand.
+    Snapshot = @{
+        Path = 'C:\ConfigDrift\logs\snapshots'
     }
 
     # ---- Comparison (verplicht) -----------------------------------------------------
@@ -323,11 +331,12 @@ $result = $report.Findings |
     Repair-ConfigDrift -Path ./Config/lab.psd1 -Credential $credential
 ```
 
-Je krijgt één object terug met twee delen:
+Je krijgt één object terug met drie delen:
 
 ```powershell
 $result.Corrections | Format-Table -Property ComputerName, Id, Outcome, Reason   # wat er gebeurd is
 $result.After.ByComputer | Format-Table                                          # een nieuwe scan achteraf
+$result.SnapshotPath                                                             # om terug te draaien
 ```
 
 | `Outcome` | Betekenis |
@@ -367,9 +376,44 @@ Wat Strict per type bekijkt:
 
 Strict bekijkt een type enkel op servers waarvoor de configuratie minstens één instelling van dat type bevat. Een server zonder firewallregels in de configuratie krijgt dus ook geen meldingen over onverwachte firewallregels.
 
-## Een correctie met de hand terugdraaien
+## Een correctie terugdraaien
 
-Van elke correctie staat de vorige waarde in het logbestand, op één regel. Zo vind je ze terug:
+### Met een momentopname
+
+Vlak vóór elke correctie bewaart `Repair-ConfigDrift` de toestand in een momentopname. Elke ronde krijgt een eigen bestand, zoals `snapshot-20270104-153012-418.jsonl`. Het pad staat in het resultaat. Kan het bestand niet geschreven worden, dan gaat de correctie niet door.
+
+```powershell
+$result = Repair-ConfigDrift -Path ./Config/lab.psd1 -Credential $credential
+$result.SnapshotPath
+```
+
+Kijk eerst wat er teruggezet zou worden, en doe het dan echt:
+
+```powershell
+$restore = @{
+    SnapshotPath = $result.SnapshotPath
+    Path         = './Config/lab.psd1'
+    Credential   = $credential
+}
+Restore-ConfigDrift @restore -WhatIf
+Restore-ConfigDrift @restore | Format-Table -Property ComputerName, Id, Outcome, Reason
+```
+
+Je krijgt per bewaarde instelling een regel. `Restored` betekent teruggezet, `Skipped` overgeslagen, met de reden erbij. Bestond een registerwaarde of firewallregel voor de correctie niet, dan wordt ze verwijderd.
+
+| Type | Terugzetten |
+|---|---|
+| Registry, Firewall | ja |
+| Software | nee, zie hieronder |
+| Service | nee; de vorige toestand staat wel in de momentopname |
+
+**Waarom geen software?** De momentopname kent enkel de naam en de versie van een pakket. Dat volstaat niet om het te herstellen: de oude versie is misschien niet meer te krijgen, en welke opties er bij de installatie gekozen werden, is nergens bewaard. Terugzetten zou dus een andere toestand kunnen geven dan voordien. ConfigDrift weigert het daarom, met die reden.
+
+Beschermde instellingen worden ook hier overgeslagen. Een volgende scan meldt wat je terugzette opnieuw als afwijking, want je configuratie is niet veranderd.
+
+### Met de hand
+
+Van elke correctie staat de vorige waarde ook in het logbestand, op één regel. Dat werkt voor alle types. Zo vind je ze terug:
 
 ```powershell
 Select-String -Path C:\ConfigDrift\logs\configdrift.log -Pattern 'Correctie (gelukt|mislukt): (.*)$' |
@@ -392,6 +436,8 @@ Elk type instelling is een plugin: een map onder `ConfigDrift/Plugins/` met drie
 | `Set-ConfigDriftScheduledTaskState` | de server | Zet één `-Finding` recht en geeft `Changed` en `Error` terug. Heeft `SupportsShouldProcess`. |
 
 Moet een server eerst voorbereid worden, dan mag je een vierde functie toevoegen: `Initialize-ConfigDriftScheduledTaskState`. De softwareplugin installeert er Chocolatey mee.
+
+Wil je dat `Restore-ConfigDrift` het type kan terugzetten, voeg dan `Get-ConfigDriftScheduledTaskRestoreLimit` toe. Die geeft niets terug als het kan, en anders de reden waarom niet. De `Set`-functie moet dan ook een bevinding met `Remove = $true` aankunnen, want een instelling die er voordien niet was, moet verwijderd worden.
 
 De functies die op de server draaien, moeten werken in Windows PowerShell 5.1 en mogen geen andere functies van de module gebruiken, want die staat daar niet.
 
@@ -436,8 +482,8 @@ Elke server heeft een netwerk dat enkel de beheermachine bereikt, en een aparte 
 
 ## Bekende beperkingen
 
-- Een correctie automatisch terugdraaien kan niet. Met het log kan het wel met de hand.
-- De vorige waarde in het log is die van de scan. Corrigeer je met een oud rapport, dan kan ze intussen veranderd zijn. `MeasuredAt` zegt wanneer ze gemeten is.
+- Automatisch terugzetten kan enkel voor registerwaarden en firewallregels. Er wordt niet nagegaan of iemand de instelling intussen opnieuw wijzigde. Een geheim wordt niet bewaard en dus ook niet teruggezet. Een registersleutel die door een correctie ontstond, blijft leeg staan.
+- De vorige waarde in het log en in de momentopname is die van de scan. Corrigeer je met een oud rapport, dan kan ze intussen veranderd zijn. `MeasuredAt` zegt wanneer ze gemeten is.
 - Met de hand geïnstalleerde software wordt gemeld, maar niet automatisch verwijderd.
 - Onverwachte services en registerwaarden worden gemeld, maar niet automatisch gestopt of verwijderd.
 - Het opstarttype "Automatisch (vertraagd)" wordt gezien als `Automatic`.
