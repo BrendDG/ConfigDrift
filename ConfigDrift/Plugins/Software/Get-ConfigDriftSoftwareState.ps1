@@ -21,6 +21,8 @@ function Get-ConfigDriftSoftwareState {
         - Name         de pakketnaam van Chocolatey
         - DisplayName  de naam in het register
         - Version      de versie volgens Chocolatey, of 'onbekend' als Chocolatey het niet beheert
+        - RegistryVersion  de versie volgens het register. Wordt nooit vergeleken, maar is bij een
+                       correctie de enige aanwijzing welke versie er stond als Version onbekend is
         - Error        de foutmelding als het niet bepaald kon worden, anders leeg
 
     .PARAMETER DesiredState
@@ -80,12 +82,13 @@ function Get-ConfigDriftSoftwareState {
         $patterns += $pattern
 
         $state = [ordered]@{
-            Key         = $setting.Key
-            Exists      = $false
-            Name        = $name
-            DisplayName = $null
-            Version     = $null
-            Error       = $null
+            Key             = $setting.Key
+            Exists          = $false
+            Name            = $name
+            DisplayName     = $null
+            Version         = $null
+            RegistryVersion = $null
+            Error           = $null
         }
 
         try {
@@ -101,6 +104,7 @@ function Get-ConfigDriftSoftwareState {
                 $state.Exists = $true
                 $state.DisplayName = $match.DisplayName
                 $state.Version = 'onbekend'
+                $state.RegistryVersion = $match.DisplayVersion
 
                 $nuspecPath = Join-Path -Path $chocolateyRoot -ChildPath "lib\$name\$name.nuspec"
                 if (Test-Path -LiteralPath $nuspecPath) {
@@ -137,12 +141,13 @@ function Get-ConfigDriftSoftwareState {
             $seen += $entry.DisplayName
 
             [pscustomobject]@{
-                Key         = "Software:$($entry.DisplayName)"
-                Exists      = $true
-                Name        = $entry.DisplayName
-                DisplayName = $entry.DisplayName
-                Version     = $entry.DisplayVersion
-                Error       = $null
+                Key             = "Software:$($entry.DisplayName)"
+                Exists          = $true
+                Name            = $entry.DisplayName
+                DisplayName     = $entry.DisplayName
+                Version         = $entry.DisplayVersion
+                RegistryVersion = $entry.DisplayVersion
+                Error           = $null
             }
         }
     }
