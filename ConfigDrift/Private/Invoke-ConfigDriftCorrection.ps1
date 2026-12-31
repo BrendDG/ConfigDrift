@@ -125,7 +125,15 @@ function Invoke-ConfigDriftCorrection {
         $answer = Invoke-Command @invokeParameters | Select-Object -Last 1
     }
     catch {
-        $answer = [pscustomobject]@{ Error = $_.Exception.Message }
+        # De verbinding viel weg of de functie crashte: niet geweten of er al iets gewijzigd is.
+        $answer = [pscustomobject]@{ Changed = $null; Error = $_.Exception.Message }
+    }
+
+    # Een plugin mag zelf zeggen wat ze ingesteld heeft. Dat is nodig als de configuratie geen
+    # gewenste waarde heeft, zoals bij een onverwachte firewallregel die uitgeschakeld wordt.
+    $resultParameters.Changed = $answer.Changed
+    if ($null -ne $answer.NewValue) {
+        $resultParameters.NewValue = $answer.NewValue
     }
 
     if ($answer.Error) {

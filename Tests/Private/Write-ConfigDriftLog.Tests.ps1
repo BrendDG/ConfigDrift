@@ -56,6 +56,15 @@ Describe 'Write-ConfigDriftLog' {
         $logLines[0] | Should -Match 'Dit is een waarschuwing$'
     }
 
+    It 'schrijft met -Force een boodschap onder het minimumniveau toch weg' {
+        InModuleScope -ModuleName 'ConfigDrift' -ScriptBlock {
+            Set-ConfigDriftLogSetting -MinimumLevel 'Error'
+            Write-ConfigDriftLog -Message 'Mag nooit ontbreken' -Level 'Info' -Force
+        }
+
+        @(Get-Content -LiteralPath $logPath)[0] | Should -Match '\[Info\] Mag nooit ontbreken$'
+    }
+
     It 'maakt de map van het logpad aan als ze nog niet bestaat' {
         Test-Path -LiteralPath $logFolder | Should -BeFalse
 

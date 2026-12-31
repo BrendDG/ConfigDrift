@@ -23,6 +23,10 @@ function Write-ConfigDriftLog {
     .PARAMETER Level
         Info, Warning of Error. Standaard Info.
 
+    .PARAMETER Force
+        Schrijft de regel ook weg als ze onder het minimumniveau zit. Voor regels die nooit mogen
+        ontbreken, zoals de vorige waarde bij een correctie.
+
     .EXAMPLE
         Write-ConfigDriftLog -Message 'Scan gestart voor web1' -Level 'Info'
     #>
@@ -34,7 +38,9 @@ function Write-ConfigDriftLog {
         [string]$Message,
 
         [ValidateSet('Info', 'Warning', 'Error')]
-        [string]$Level = 'Info'
+        [string]$Level = 'Info',
+
+        [switch]$Force
     )
 
     # Rangorde van de niveaus, om te vergelijken met het minimumniveau.
@@ -45,7 +51,7 @@ function Write-ConfigDriftLog {
     }
 
     $logSetting = Get-ConfigDriftLogSetting
-    if ($levelRank[$Level] -lt $levelRank[$logSetting.MinimumLevel]) {
+    if (-not $Force -and $levelRank[$Level] -lt $levelRank[$logSetting.MinimumLevel]) {
         return
     }
 

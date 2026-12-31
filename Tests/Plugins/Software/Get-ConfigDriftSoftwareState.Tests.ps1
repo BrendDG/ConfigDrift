@@ -71,6 +71,8 @@ Describe 'Get-ConfigDriftSoftwareState' {
 
         $state.Exists | Should -BeTrue
         $state.Version | Should -Be 'onbekend'
+        # Voor het log: zo is bij een correctie toch geweten welke versie er stond.
+        $state.RegistryVersion | Should -Be '8.6'
     }
 
     It 'meldt een pakket dat niet in het register staat als onbestaand' {

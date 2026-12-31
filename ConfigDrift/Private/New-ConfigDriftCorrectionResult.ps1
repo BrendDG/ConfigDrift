@@ -11,6 +11,10 @@ function New-ConfigDriftCorrectionResult {
         - Declined   niet bevestigd bij -Confirm
         - WhatIf     droogloop: getoond, niet uitgevoerd
 
+        PreviousValue en NewValue zijn de volledige objecten, niet de tekst ervan. Zo kan het log
+        ze omzetten, en kan een latere momentopname ze bewaren, zonder ze opnieuw te verzamelen.
+        $null betekent: de instelling bestaat niet (vorige waarde) of verdwijnt (nieuwe waarde).
+
     .PARAMETER Finding
         De bevinding waarover het gaat.
 
@@ -19,6 +23,13 @@ function New-ConfigDriftCorrectionResult {
 
     .PARAMETER Reason
         Waarom, bij alles behalve Corrected.
+
+    .PARAMETER Changed
+        Of er op de server iets gewijzigd is. Leeg als dat niet geweten is, bijvoorbeeld omdat de
+        verbinding tijdens de correctie wegviel.
+
+    .PARAMETER NewValue
+        De ingestelde waarde, als die niet gewoon de gewenste waarde uit de bevinding is.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -32,16 +43,26 @@ function New-ConfigDriftCorrectionResult {
 
         [AllowNull()]
         [AllowEmptyString()]
-        [string]$Reason
+        [string]$Reason,
+
+        [AllowNull()]
+        [Nullable[bool]]$Changed = $false,
+
+        [AllowNull()]
+        [object]$NewValue = $Finding.DesiredValue
     )
 
     [pscustomobject]@{
-        ComputerName = $Finding.ComputerName
-        Type         = $Finding.Type
-        Id           = $Finding.Id
-        State        = $Finding.State
-        Severity     = $Finding.Severity
-        Outcome      = $Outcome
-        Reason       = $Reason
+        ComputerName  = $Finding.ComputerName
+        Type          = $Finding.Type
+        Id            = $Finding.Id
+        State         = $Finding.State
+        Severity      = $Finding.Severity
+        Outcome       = $Outcome
+        Reason        = $Reason
+        PreviousValue = $Finding.ActualValue
+        NewValue      = $NewValue
+        Changed       = $Changed
+        MeasuredAt    = $Finding.Timestamp
     }
 }

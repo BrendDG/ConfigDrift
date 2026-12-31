@@ -93,6 +93,7 @@ Describe 'Set-ConfigDriftFirewallState' {
         $result.Changed | Should -BeTrue
         Should -Invoke -CommandName 'Disable-NetFirewallRule' -ModuleName 'ConfigDrift' -Times 1 -Exactly
         Should -Invoke -CommandName 'Remove-NetFirewallRule' -ModuleName 'ConfigDrift' -Times 0 -Exactly
+        $result.NewValue.Enabled | Should -Be 'False'
     }
 
     It 'wijzigt niets met -WhatIf, in <Case>' -ForEach @(

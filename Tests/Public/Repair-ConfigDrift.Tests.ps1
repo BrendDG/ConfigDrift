@@ -133,7 +133,7 @@ Describe 'Repair-ConfigDrift' {
         $result.Corrections.Outcome | Should -Be @('Failed', 'Corrected')
         $result.Corrections[0].Reason | Should -Be 'Toegang geweigerd'
         Should -Invoke -CommandName 'Write-ConfigDriftLog' -ModuleName 'ConfigDrift' -ParameterFilter {
-            $Level -eq 'Warning' -and $Message -like '*faalt*mislukt*Toegang geweigerd*'
+            $Level -eq 'Warning' -and $Message -like 'Correctie mislukt*faalt*Toegang geweigerd*'
         }
     }
 
@@ -221,6 +221,112 @@ Describe 'Repair-ConfigDrift' {
         $viaPipeline.Corrections.Outcome | Should -Be $viaScan.Corrections.Outcome
         # Eén scan minder: de bevindingen kwamen al binnen, enkel de scan erna gebeurt nog.
         Should -Invoke -CommandName 'Invoke-ConfigDriftScan' -ModuleName 'ConfigDrift' -Times 3 -Exactly
+    }
+
+    Context 'de vorige waarde' {
+        BeforeEach {
+            # Hier geen nagebootst log: de regels gaan naar een echt, tijdelijk bestand. Het
+            # minimumniveau is Error, want ook dan mag een correctie nooit in het log ontbreken.
+            $script:logPath = Join-Path -Path $TestDrive -ChildPath "$([guid]::NewGuid().Guid).log"
+            $loggedPath = "$TestDrive\gelogd.psd1"
+            $logBlock = "Logging = @{ Path = '$script:logPath'; MinimumLevel = 'Error' }`n    Comparison"
+            $content = (Get-Content -Path $configurationPath -Raw) -replace 'Comparison', $logBlock
+            Set-Content -Path $loggedPath -Value $content
+            $script:loggedParameters = @{
+                Path = $loggedPath; Credential = $credential; WarningAction = 'SilentlyContinue'
+            }
+
+            $realLog = InModuleScope -ModuleName 'ConfigDrift' -ScriptBlock {
+                (Get-Command -Name 'Write-ConfigDriftLog' -CommandType 'Function').ScriptBlock
+            }
+            Mock -CommandName 'Write-ConfigDriftLog' -ModuleName 'ConfigDrift' -MockWith {
+                & $realLog @PesterBoundParameters
+            }
+
+            # Leest de correctieregels terug zoals een beheerder dat zou doen.
+            function Read-TestCorrectionLog {
+                foreach ($line in (Get-Content -Path $script:logPath -ErrorAction SilentlyContinue)) {
+                    if ($line -match '^(\S+ \S+) \[\w+\] Correctie (gelukt|mislukt): (\{.*\})$') {
+                        [pscustomobject]@{
+                            Time = $Matches[1]; Outcome = $Matches[2]; Entry = $Matches[3] | ConvertFrom-Json
+                        }
+                    }
+                }
+            }
+
+            $firewallFields = [ordered]@{
+                Name = 'HTTP-In'; Enabled = 'True'; Direction = 'Inbound'; Action = 'Allow'
+                Protocol = 'TCP'; LocalPort = @('8080', '8443')
+            }
+            $script:finding = New-TestFinding -Id 'los'
+            $script:finding.ActualValue = [pscustomobject]$firewallFields
+            $script:finding.DesiredValue = [pscustomobject]@{ Name = 'HTTP-In'; LocalPort = 80 }
+        }
+
+        It 'logt bij een geslaagde correctie server, sleutel, vorige en nieuwe waarde, ook onder het minimumniveau' {
+            $script:finding | Repair-ConfigDrift @loggedParameters
+
+            $logged = @(Read-TestCorrectionLog)
+            $logged | Should -HaveCount 1
+            $logged[0].Outcome | Should -Be 'gelukt'
+            $logged[0].Time | Should -Match '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$'
+            $logged[0].Entry.ComputerName | Should -Be 'web1'
+            $logged[0].Entry.Key | Should -Be 'Registry:los'
+            $logged[0].Entry.NewValue.LocalPort | Should -Be 80
+            $logged[0].Entry.Changed | Should -BeTrue
+        }
+
+        It 'zet een samengestelde waarde volledig in het log, zonder System.Object[]' {
+            $script:finding | Repair-ConfigDrift @loggedParameters
+
+            $previous = @(Read-TestCorrectionLog)[0].Entry.PreviousValue
+            foreach ($field in $firewallFields.Keys) {
+                $previous.$field | Should -Be $firewallFields[$field]
+            }
+            Get-Content -Path $script:logPath -Raw | Should -Not -Match 'System\.'
+        }
+
+        It 'logt bij een mislukte correctie de vorige waarde met de reden' {
+            $script:finding.Id = 'faalt'
+
+            $script:finding | Repair-ConfigDrift @loggedParameters
+
+            $logged = @(Read-TestCorrectionLog)
+            $logged | Should -HaveCount 1
+            $logged[0].Outcome | Should -Be 'mislukt'
+            $logged[0].Entry.PreviousValue.LocalPort | Should -Be @('8080', '8443')
+            $logged[0].Entry.Reason | Should -Be 'Toegang geweigerd'
+        }
+
+        It 'geeft de vorige en de nieuwe waarde ook terug als eigenschap' {
+            $result = $script:finding | Repair-ConfigDrift @loggedParameters
+
+            $result.Corrections[0].PreviousValue.LocalPort | Should -Be @('8080', '8443')
+            $result.Corrections[0].NewValue.LocalPort | Should -Be 80
+        }
+
+        It 'schrijft in een droogloop geen wijzigingsregel, maar geeft wel beide waarden terug' {
+            $result = $script:finding | Repair-ConfigDrift @loggedParameters -WhatIf
+
+            Read-TestCorrectionLog | Should -BeNullOrEmpty
+            $result.Corrections[0].Changed | Should -BeFalse
+            $result.Corrections[0].PreviousValue.LocalPort | Should -Be @('8080', '8443')
+            $result.Corrections[0].NewValue.LocalPort | Should -Be 80
+        }
+
+        It 'zet een wachtwoord nooit in het log, ook niet via de foutmelding' {
+            Mock -CommandName 'Invoke-Command' -ModuleName 'ConfigDrift' -RemoveParameterType 'Session' -MockWith {
+                throw "Kan 'NieuwGeheim1' niet instellen"
+            }
+            $script:finding.ActualValue = [pscustomobject]@{ Name = 'DefaultPassword'; Value = 'OudGeheim1' }
+            $script:finding.DesiredValue = [pscustomobject]@{ Name = 'DefaultPassword'; Value = 'NieuwGeheim1' }
+
+            $script:finding | Repair-ConfigDrift @loggedParameters
+
+            $text = Get-Content -Path $script:logPath -Raw
+            $text | Should -Match 'verborgen'
+            $text | Should -Not -Match 'Geheim1'
+        }
     }
 
     It 'roept de voorbereiding van een plugin één keer per server op, vóór de correcties' {
