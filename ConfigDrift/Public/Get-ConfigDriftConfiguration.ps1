@@ -11,14 +11,28 @@ function Get-ConfigDriftConfiguration {
         Optionele blokken die ontbreken, worden leeg ingevuld, zodat latere code daar niet
         telkens op moet controleren.
 
+        Get-ConfigDriftReport en Repair-ConfigDrift lezen het bestand zelf in. Deze functie heb je
+        enkel nodig om de inhoud te bekijken of in een eigen script te gebruiken.
+
     .PARAMETER Path
-        Pad naar het .psd1-bestand.
+        Pad naar het configuratiebestand. Het moet de extensie .psd1 hebben.
 
     .EXAMPLE
         $configuration = Get-ConfigDriftConfiguration -Path ./Config/lab.psd1
         $configuration.Hosts
 
         Leest de configuratie in en toont de servers met hun rollen.
+
+    .EXAMPLE
+        (Get-ConfigDriftConfiguration -Path ./Config/lab.psd1).Baseline.Service
+
+        Toont welke services op elke server gecontroleerd worden.
+
+    .OUTPUTS
+        Een object met Path, Meta, Logging, Comparison, Protected, Hosts, Baseline en Roles.
+
+    .LINK
+        Test-ConfigDriftConfiguration
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
