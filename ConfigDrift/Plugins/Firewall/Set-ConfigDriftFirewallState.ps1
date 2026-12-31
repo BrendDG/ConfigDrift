@@ -19,6 +19,7 @@ function Set-ConfigDriftFirewallState {
         - Type en Id  de instelling
         - Changed     of er echt iets gewijzigd is
         - Error       waarom de correctie niet gebeurde of mislukte, anders leeg
+        - NewValue    enkel bij het uitschakelen van een onverwachte regel: de nieuwe toestand
 
     .PARAMETER Finding
         De bevinding die rechtgezet wordt, zoals Test-ConfigDriftFirewallState ze teruggeeft.
@@ -55,6 +56,8 @@ function Set-ConfigDriftFirewallState {
             if ($null -ne $rule -and $PSCmdlet.ShouldProcess("Firewallregel $($Finding.Id)", 'Uitschakelen')) {
                 Disable-NetFirewallRule -Name $Finding.Id -Confirm:$false -ErrorAction Stop
                 $result.Changed = $true
+                # De configuratie kent deze regel niet, dus zegt de plugin zelf wat ze ingesteld heeft.
+                $result.NewValue = [pscustomobject]@{ Name = $Finding.Id; Enabled = 'False' }
             }
         }
         elseif ($null -eq $rule) {
