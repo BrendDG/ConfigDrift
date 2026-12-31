@@ -29,7 +29,8 @@ function Get-ConfigDriftConfiguration {
         Toont welke services op elke server gecontroleerd worden.
 
     .OUTPUTS
-        Een object met Path, Meta, Logging, Comparison, Protected, Hosts, Baseline en Roles.
+        Een object met Path, Meta, Logging, Snapshot, Comparison, Protected, Hosts, Baseline
+        en Roles.
 
     .LINK
         Test-ConfigDriftConfiguration
@@ -74,6 +75,11 @@ function Get-ConfigDriftConfiguration {
         $logging = $configuration['Logging']
     }
 
+    $snapshot = @{}
+    if ($configuration.ContainsKey('Snapshot')) {
+        $snapshot = $configuration['Snapshot']
+    }
+
     $protectedKeys = @()
     if ($configuration.ContainsKey('Protected')) {
         $protectedKeys = @($configuration['Protected'])
@@ -83,6 +89,7 @@ function Get-ConfigDriftConfiguration {
         Path       = (Resolve-Path -LiteralPath $Path).ProviderPath
         Meta       = $meta
         Logging    = $logging
+        Snapshot   = $snapshot
         Comparison = $configuration['Comparison']
         Protected  = [string[]]$protectedKeys
         Hosts      = @($hostObjects)

@@ -18,6 +18,13 @@
         MinimumLevel = 'Info'
     }
 
+    # ---- Snapshot (optioneel): waar de momentopnamen komen --------------------------------
+    # Vlak voor elke correctie bewaart Repair-ConfigDrift hier de vorige toestand. Zonder dit blok
+    # is het de map snapshots naast het logbestand.
+    Snapshot = @{
+        Path = 'C:\ConfigDrift\logs\snapshots'
+    }
+
     # ---- Comparison (verplicht): vergelijkingsmodus per type -----------------------------
     # Lenient: enkel wat in dit bestand staat, wordt gecontroleerd.
     # Strict:  wat op de server staat maar niet in dit bestand, telt ook als afwijking.
