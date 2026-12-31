@@ -143,7 +143,7 @@ Publiek, en dat blijven er precies vier:
 
 Intern (`Private/`):
 
-`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Invoke-ConfigDriftScan`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`, `Invoke-ConfigDriftCorrection`, `New-ConfigDriftCorrectionResult`, `Test-ConfigDriftHighImpact`.
+`Write-ConfigDriftLog`, `Get-ConfigDriftLogSetting`, `Set-ConfigDriftLogSetting`, `Import-ConfigDriftConfiguration`, `Get-ConfigDriftConfigurationProblem`, `Get-ConfigDriftResourceProblem`, `Get-ConfigDriftKeyProblem`, `New-ConfigDriftProblem`, `Split-ConfigDriftKey`, `Get-ConfigDriftResourceKey`, `Test-ConfigDriftResourceEqual`, `Merge-ConfigDriftDesiredState`, `Compare-ConfigDriftResource`, `Test-ConfigDriftValueEqual`, `Get-ConfigDriftDefaultSeverity`, `Resolve-ConfigDriftOrder`, `Get-ConfigDriftPlugin`, `Test-ConfigDriftProtected`, `New-ConfigDriftSession`, `Invoke-ConfigDriftScan`, `Get-ConfigDriftActualState`, `New-ConfigDriftErrorFinding`, `Measure-ConfigDriftFinding`, `Invoke-ConfigDriftCorrection`, `New-ConfigDriftCorrectionResult`, `Test-ConfigDriftHighImpact`, `ConvertTo-ConfigDriftValueText`.
 
 Per plugin, waarbij `<Type>` gelijk is aan de mapnaam:
 
