@@ -23,14 +23,16 @@ function Get-ConfigDriftReport {
         Pad naar het configuratiebestand (.psd1).
 
     .PARAMETER Credential
-        De gebruikersnaam en het wachtwoord voor de servers. Laat je dit weg, dan vraagt
-        PowerShell erom.
+        Een beheerdersaccount op de servers. Hetzelfde account wordt voor alle servers gebruikt.
+        Geef het resultaat van Get-Credential mee, of enkel een gebruikersnaam: dan vraagt
+        PowerShell het wachtwoord. Laat je dit weg, dan vraagt PowerShell allebei.
 
     .PARAMETER ThrottleLimit
-        Het hoogste aantal servers dat tegelijk gescand wordt. Standaard 8.
+        Het hoogste aantal servers dat tegelijk gescand wordt, van 1 tot 64. Standaard 8.
 
     .PARAMETER Finding
-        Bevindingen van een eerdere scan.
+        Bevindingen van een eerdere scan, bijvoorbeeld uit Findings van een ander rapport. Mag ook
+        via de pijplijn. Path en Credential zijn dan niet nodig.
 
     .EXAMPLE
         $report = Get-ConfigDriftReport -Path ./Config/lab.psd1 -Credential Administrator
@@ -47,6 +49,19 @@ function Get-ConfigDriftReport {
         $report.Findings | Where-Object -Property Type -EQ 'Registry' | Get-ConfigDriftReport
 
         Maakt een rapport over enkel de registerinstellingen, zonder opnieuw te scannen.
+
+    .EXAMPLE
+        $report.Findings | Where-Object -Property State -NE 'Compliant' |
+            Format-Table -Property ComputerName, Id, State, Severity, Difference
+
+        Toont enkel wat niet in orde is.
+
+    .OUTPUTS
+        Eén object met Total, Compliant, Drifted, Missing, Unexpected, Error,
+        CompliancePercentage, ByComputer, ByType en Findings.
+
+    .LINK
+        Repair-ConfigDrift
     #>
     [CmdletBinding(DefaultParameterSetName = 'Scan')]
     [OutputType([pscustomobject])]

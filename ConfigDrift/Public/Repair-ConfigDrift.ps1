@@ -26,20 +26,27 @@ function Repair-ConfigDrift {
         opgeroepen, dus de droogloop hangt niet af van hoe een plugin met -WhatIf omgaat.
 
         BEVESTIGING: met -Confirm vraagt de functie per bevinding met ernst High of Critical om
-        bevestiging. Low en Medium gaan zonder vraag door.
+        bevestiging. Low en Medium gaan zonder vraag door. Zonder -Confirm wordt er niets gevraagd.
+
+        LET OP MET STRICT: staat de firewall op Strict, dan wordt elke inkomende regel die verkeer
+        toelaat en niet in de configuratie staat, uitgeschakeld. Daar horen ook standaardregels
+        van Windows bij. Gebruik dus altijd eerst -WhatIf.
 
     .PARAMETER Path
         Pad naar het configuratiebestand (.psd1).
 
     .PARAMETER Credential
-        De gebruikersnaam en het wachtwoord voor de servers. Laat je dit weg, dan vraagt
-        PowerShell erom.
+        Een beheerdersaccount op de servers. Hetzelfde account wordt voor alle servers gebruikt.
+        Geef het resultaat van Get-Credential mee, of enkel een gebruikersnaam: dan vraagt
+        PowerShell het wachtwoord. Laat je dit weg, dan vraagt PowerShell allebei.
 
     .PARAMETER Finding
-        Bevindingen van een eerdere scan, via de pijplijn. Zonder dit scant de functie zelf.
+        Bevindingen van een eerdere scan, meestal via de pijplijn. Zonder dit scant de functie zelf.
+        Gebruik een vers rapport: de vorige waarde in het log is de waarde uit deze bevindingen.
 
     .PARAMETER ThrottleLimit
-        Het hoogste aantal servers dat tegelijk gescand wordt. Standaard 8.
+        Het hoogste aantal servers dat tegelijk gescand wordt, van 1 tot 64. Standaard 8. De
+        correcties zelf gebeuren één voor één.
 
     .EXAMPLE
         Repair-ConfigDrift -Path ./Config/lab.psd1 -Credential Administrator -WhatIf
@@ -59,6 +66,15 @@ function Repair-ConfigDrift {
             Repair-ConfigDrift -Path ./Config/lab.psd1 -Credential $credential
 
         Zet enkel de afwijkingen van web1 uit een eerder rapport recht.
+
+    .OUTPUTS
+        Eén object met twee delen:
+        - Corrections: per bevinding onder andere Outcome (Corrected, Failed, Skipped, Declined of
+          WhatIf), Reason, PreviousValue en NewValue
+        - After: het rapport van de scan achteraf, of leeg bij -WhatIf
+
+    .LINK
+        Get-ConfigDriftReport
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     [OutputType([pscustomobject])]
