@@ -13,6 +13,10 @@ function Get-ConfigDriftPlugin {
         Die bereidt een server voor, vóór er iets van dat type gecorrigeerd wordt. Ze is optioneel:
         InitializeFunction is leeg als de plugin ze niet heeft.
 
+        Een vijfde, ook optionele functie is Get-ConfigDrift<Type>RestoreLimit. Ze draait lokaal en
+        zegt of een momentopname van dit type teruggezet kan worden: ze geeft niets terug als dat
+        kan, en anders de reden waarom niet. Heeft een plugin ze niet, dan kan het niet.
+
         Een map zonder enig .ps1-bestand is een plugin die nog gebouwd moet worden. Die wordt
         overgeslagen.
 
@@ -43,10 +47,14 @@ function Get-ConfigDriftPlugin {
             TestFunction       = "Test-ConfigDrift${type}State"
             SetFunction        = "Set-ConfigDrift${type}State"
             InitializeFunction = $null
+            RestoreFunction    = $null
         }
 
         if (Test-Path -Path "Function:\Initialize-ConfigDrift${type}State") {
             $plugin.InitializeFunction = "Initialize-ConfigDrift${type}State"
+        }
+        if (Test-Path -Path "Function:\Get-ConfigDrift${type}RestoreLimit") {
+            $plugin.RestoreFunction = "Get-ConfigDrift${type}RestoreLimit"
         }
 
         $missing = foreach ($functionName in $plugin.GetFunction, $plugin.TestFunction, $plugin.SetFunction) {
