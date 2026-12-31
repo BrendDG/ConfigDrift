@@ -13,7 +13,9 @@ function Repair-ConfigDrift {
         3. Bepaalt per server de volgorde met Resolve-ConfigDriftOrder.
         4. Roept per bevinding de Set-functie van de plugin aan, op de server. Een plugin met
            een voorbereidingsfunctie (bijvoorbeeld de Chocolatey-bootstrap) krijgt die eerst.
-        5. Scant opnieuw, zodat het resultaat toont wat er nog openstaat.
+        5. Logt van elke correctie de vorige en de nieuwe waarde, zodat ze met de hand terug te
+           draaien is. Dezelfde waarden staan in het resultaat als PreviousValue en NewValue.
+        6. Scant opnieuw, zodat het resultaat toont wat er nog openstaat.
 
         Een mislukte correctie stopt de rest niet. Een instelling die wacht op een correctie die
         niet gelukt is, wordt wel overgeslagen: ze zou anders zonder haar voorganger uitgevoerd
@@ -96,6 +98,7 @@ function Repair-ConfigDrift {
 
     end {
         $configuration = Get-ConfigDriftConfiguration -Path $Path
+        Initialize-ConfigDriftLog -Configuration $configuration
         $scanParameters = @{ Path = $Path; Credential = $Credential; ThrottleLimit = $ThrottleLimit }
 
         # --- 1. De bevindingen: meegegeven of zelf gescand ---
@@ -213,7 +216,13 @@ function Repair-ConfigDrift {
                 if ($repairParameters.BlockedBy.Count -eq 0 -and
                     ($isDryRun -or (Test-ConfigDriftHighImpact -Severity $current.Severity))) {
                     $target = "$key op $($current.ComputerName) (ernst $($current.Severity))"
-                    $repairParameters.Proceed = $PSCmdlet.ShouldProcess($target, "$($current.State) rechtzetten")
+                    $previousText = ConvertTo-ConfigDriftValueText -Value $current.ActualValue
+                    $newText = ConvertTo-ConfigDriftValueText -Value $current.DesiredValue
+                    if ($current.State -eq 'Unexpected') {
+                        $newText = 'uitgeschakeld of verwijderd'
+                    }
+                    $action = "$($current.State) rechtzetten: van $previousText naar $newText"
+                    $repairParameters.Proceed = $PSCmdlet.ShouldProcess($target, $action)
                 }
 
                 $result = Invoke-ConfigDriftCorrection @repairParameters
@@ -222,12 +231,8 @@ function Repair-ConfigDrift {
                 if ($result.Outcome -ne 'Corrected' -and $result.Outcome -ne 'WhatIf') {
                     $notCorrected[$serverKey] = $true
                 }
-                if ($result.Outcome -eq 'Failed') {
-                    $message = "$key op '$($current.ComputerName)' mislukt: $($result.Reason)"
-                    Write-ConfigDriftLog -Message $message -Level 'Warning'
-                }
-                elseif ($result.Outcome -eq 'Corrected') {
-                    Write-ConfigDriftLog -Message "$key op '$($current.ComputerName)' rechtgezet."
+                if ($result.Outcome -in 'Corrected', 'Failed') {
+                    Write-ConfigDriftCorrectionLog -Correction $result
                 }
             }
         }
