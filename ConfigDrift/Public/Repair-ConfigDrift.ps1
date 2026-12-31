@@ -13,8 +13,10 @@ function Repair-ConfigDrift {
         3. Bepaalt per server de volgorde met Resolve-ConfigDriftOrder.
         4. Roept per bevinding de Set-functie van de plugin aan, op de server. Een plugin met
            een voorbereidingsfunctie (bijvoorbeeld de Chocolatey-bootstrap) krijgt die eerst.
-        5. Logt van elke correctie de vorige en de nieuwe waarde, zodat ze met de hand terug te
-           draaien is. Dezelfde waarden staan in het resultaat als PreviousValue en NewValue.
+        5. Bewaart vlak vóór elke correctie de huidige toestand in een momentopname, die
+           Restore-ConfigDrift kan terugzetten. Lukt dat niet, dan gaat de correctie niet door.
+           Logt daarna de vorige en de nieuwe waarde; ze staan ook in het resultaat als
+           PreviousValue en NewValue.
         6. Scant opnieuw, zodat het resultaat toont wat er nog openstaat.
 
         Een mislukte correctie stopt de rest niet. Een instelling die wacht op een correctie die
@@ -68,10 +70,14 @@ function Repair-ConfigDrift {
         Zet enkel de afwijkingen van web1 uit een eerder rapport recht.
 
     .OUTPUTS
-        Eén object met twee delen:
+        Eén object met drie delen:
         - Corrections: per bevinding onder andere Outcome (Corrected, Failed, Skipped, Declined of
           WhatIf), Reason, PreviousValue en NewValue
         - After: het rapport van de scan achteraf, of leeg bij -WhatIf
+        - SnapshotPath: de momentopname van deze ronde, of leeg als er niets uitgevoerd is
+
+    .LINK
+        Restore-ConfigDrift
 
     .LINK
         Get-ConfigDriftReport
@@ -208,6 +214,7 @@ function Repair-ConfigDrift {
             }
 
             $initialized = @{}
+            $snapshotPath = New-ConfigDriftSnapshotPath -Configuration $configuration
             foreach ($step in $plan) {
                 $current = $step.Finding
                 $key = '{0}:{1}' -f $current.Type, $current.Id
@@ -218,6 +225,7 @@ function Repair-ConfigDrift {
                     Session      = $null
                     Initialized  = $initialized
                     IsDryRun     = $isDryRun
+                    SnapshotPath = $snapshotPath
                     BlockedBy    = @($step.DependsOn[$key] | Where-Object -FilterScript {
                             $notCorrected.ContainsKey("$($current.ComputerName)/$_")
                         })
@@ -266,8 +274,9 @@ function Repair-ConfigDrift {
         }
 
         [pscustomobject]@{
-            Corrections = $corrections.ToArray()
-            After       = $after
+            Corrections  = $corrections.ToArray()
+            After        = $after
+            SnapshotPath = (Test-Path -LiteralPath $snapshotPath) ? $snapshotPath : $null
         }
     }
 }
