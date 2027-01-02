@@ -503,17 +503,16 @@ De keuzes tijdens het bouwen staan per onderdeel in het [logboek](Docs/logboek.m
 
 ## Gebruik van Claude Code
 
-> **NOG IN TE VULLEN.** Dit deel schrijf ik zelf. Hieronder staan enkel de vragen die ik moet beantwoorden.
+Ik heb dit project gebouwd met Claude Code. Hieronder staat hoe.
 
-- Waarvoor heb ik Claude Code gebruikt, en waarvoor niet?
-- Hoe verliep het werk? Wie bepaalde wat er per stap gebouwd werd, en hoe zag een opdracht eruit?
-- Welke code, tests en documentatie komen van Claude Code, en welke van mij?
-- Welke ontwerpkeuzes heb ik zelf gemaakt?
-- Hoe heb ik gecontroleerd of het resultaat klopte?
-- Wat heb ik zelf in het lab getest?
-- Welke fouten kwamen pas aan het licht door mijn eigen tests, en hoe zijn ze opgelost?
-- Waar ging Claude Code de mist in, of heb ik een voorstel niet gevolgd?
-- Wat heb ik zelf geleerd, en welke onderdelen kan ik zonder hulp uitleggen?
+**Hoe we werkten.** Het project is opgedeeld in stappen. Per stap schreef ik een opdracht met wat er gebouwd moest worden en wanneer het klaar was. Die opdrachten stelde ik op vanuit mijn goedgekeurde voorstel, deels zelf en deels met hulp van Claude. Ik vroeg bij elke stap om uitleg in gewone taal over wat er gemaakt was en waarom die aanpak gekozen was. Die uitleg staat in het [logboek](Docs/logboek.md).
+
+**Wat ik zelf deed.** Ik testte na elke stap zelf of het werkte: eerst de Pester-tests, daarna de module tegen mijn eigen labservers. Pas als dat lukte, ging de stap naar `main`. Ik besliste zelf over de opzet van het lab, over de aanpak in stappen en over de manier van werken met twee branches.
+
+**Wat het lab leerde dat de tests niet zagen.** Twee keer waren alle tests groen en liep het toch mis op een echte server:
+
+- De service Spooler uit de voorbeeldconfiguratie bestaat niet op mijn servers. Ik controleerde op de server welke services er wel zijn en koos RemoteRegistry.
+- Het installatiescript van Chocolatey overschreef een variabele van onze eigen functie. Dat kwam pas boven bij het installeren op web2. Nu draait dat script afgeschermd, en er is een test die het afdekt.
 
 ## Bronnen
 
