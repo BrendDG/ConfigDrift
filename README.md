@@ -20,8 +20,10 @@ Ze controleert vier soorten instellingen: **services**, **registerwaarden** (ond
 - [Een nieuwe plugin toevoegen](#een-nieuwe-plugin-toevoegen)
 - [Testen en de pijplijn](#testen-en-de-pijplijn)
 - [Het testlab](#het-testlab)
+- [Analyse en ontwerpkeuzes](#analyse-en-ontwerpkeuzes)
 - [Bekende beperkingen](#bekende-beperkingen)
 - [Gebruik van Claude Code](#gebruik-van-claude-code)
+- [Bronnen](#bronnen)
 
 ## Vereisten
 
@@ -480,6 +482,16 @@ ConfigDrift is uitgeprobeerd op drie virtuele machines in VirtualBox met Windows
 
 Elke server heeft een netwerk dat enkel de beheermachine bereikt, en een aparte verbinding voor uitgaand internet. De volledige opzet, met de beveiligingskeuzes en oplossingen voor veelvoorkomende problemen, staat in [LAB.md](LAB.md).
 
+## Analyse en ontwerpkeuzes
+
+Het goedgekeurde voorstel staat in [VOORSTEL.md](VOORSTEL.md). Daar vind je:
+
+- de [analyse van de bestaande situatie](VOORSTEL.md#analyse-van-de-bestaande-infrastructuur), met een SWOT;
+- de [gebruikte technologieën](VOORSTEL.md#gebruikte-technologieën) en waarom ze gekozen zijn;
+- de [alternatieven die niet weerhouden zijn](VOORSTEL.md#overwogen-en-niet-weerhouden), zoals PowerShell DSC, Group Policy, Ansible en winget.
+
+De keuzes tijdens het bouwen staan per onderdeel in het [logboek](Docs/logboek.md).
+
 ## Bekende beperkingen
 
 - Automatisch terugzetten kan enkel voor registerwaarden en firewallregels. Er wordt niet nagegaan of iemand de instelling intussen opnieuw wijzigde. Een geheim wordt niet bewaard en dus ook niet teruggezet. Een registersleutel die door een correctie ontstond, blijft leeg staan.
@@ -502,3 +514,20 @@ Elke server heeft een netwerk dat enkel de beheermachine bereikt, en een aparte 
 - Welke fouten kwamen pas aan het licht door mijn eigen tests, en hoe zijn ze opgelost?
 - Waar ging Claude Code de mist in, of heb ik een voorstel niet gevolgd?
 - Wat heb ik zelf geleerd, en welke onderdelen kan ik zonder hulp uitleggen?
+
+## Bronnen
+
+Geraadpleegd op 17 november 2026, voor het voorstel:
+
+1. Microsoft. *Invoke-Command*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/invoke-command
+2. Microsoft. *about_Remote_Troubleshooting*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_remote_troubleshooting
+3. Microsoft. *DSC overview*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/dsc/overview
+4. Microsoft. *Test-DscConfiguration*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/psdesiredstateconfiguration/test-dscconfiguration
+5. Kyttle, R. en Hitchcock, K. *DSCEA — DSC Environment Analyzer*. https://microsoft.github.io/DSCEA
+6. microsoft/winget-cli. *README — Installing the client*. GitHub. https://github.com/microsoft/winget-cli
+7. microsoft/winget-cli. *Issue 256: winget in een remote PowerShell-sessie*. GitHub. https://github.com/microsoft/winget-cli/issues/256
+8. Chocolatey. *Getting Started — Requirements*. https://community.chocolatey.org/courses/getting-started/requirements
+9. Chocolatey. *Installing Chocolatey*. https://chocolatey.org/install
+10. Microsoft. *NetSecurity module*. Microsoft Learn. https://learn.microsoft.com/en-us/powershell/module/netsecurity/
+11. Pester. *Pester documentation*. https://pester.dev
+12. *Topological sorting (algoritme van Kahn)*. Wikipedia. https://en.wikipedia.org/wiki/Topological_sorting
