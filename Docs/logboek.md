@@ -1,17 +1,17 @@
-# Logboek ConfigDrift
+# Logboek ConfigDrifthttps://canvas.ehb.be/
 
-Dit logboek bevat per onderdeel mijn eigen uitleg. De uitgebreide documentatie staat in [README.md](../README.md), de opzet van het testlab in [LAB.md](../LAB.md). Hoe ik Claude Code gebruikt heb, staat in de README.
+Dit logboek legt per onderdeel uit wat het doet, waarom het zo gebouwd is en wat ik niet gekozen heb. De teksten bij de onderdelen zijn opgesteld met Claude Code en door mij nagelezen. De uitgebreide documentatie staat in [README.md](../README.md), de opzet van het testlab in [LAB.md](../LAB.md). Hoe ik Claude Code gebruikt heb, staat in de README.
 
-De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn geen deel van mijn uitleg.
+De grijze blokken met "Feitelijke gegevens" komen rechtstreeks uit de repo.
 
 ## 1. Moduleskelet
 
 - Wat doet dit onderdeel?
-  - ...
+  - De basis van de module: een manifest met naam en versie, en een `.psm1` die alle functies laadt. Enkel de functies uit `Public/` zijn zichtbaar voor de gebruiker.
 - Waarom is het zo gebouwd?
-  - ...
+  - Elke functie staat in een eigen bestand met dezelfde naam. De module kijkt zelf welke bestanden er zijn, dus een nieuwe functie toevoegen is enkel een bestand toevoegen.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Een vaste lijst met functienamen in het manifest. Die moet je bij elke nieuwe functie bijwerken, en als je dat vergeet, bestaat de functie wel maar kan niemand ze gebruiken.
 
 > **Feitelijke gegevens**
 >
@@ -34,11 +34,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 2. Centrale logging
 
 - Wat doet dit onderdeel?
-  - ...
+  - Schrijft elke melding met tijdstip en niveau (Info, Warning of Error) naar één logbestand en naar het scherm.
 - Waarom is het zo gebouwd?
-  - ...
+  - Alles loopt via één functie, dus elke regel ziet er hetzelfde uit. Op het scherm gaan de meldingen via de gewone kanalen van PowerShell, zodat de gebruiker ze kan tonen, verbergen of opvangen. Lukt het schrijven naar het bestand niet, dan komt er een waarschuwing en gaat de scan door.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - `Write-Host`. Die tekst kan je niet apart filteren per niveau, en een gebruiker kan ze niet opvangen als waarschuwing of fout.
 
 > **Feitelijke gegevens**
 >
@@ -66,11 +66,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 3. Buildscript en CI-pijplijn
 
 - Wat doet dit onderdeel?
-  - ...
+  - `build.ps1` controleert het manifest en draait alle tests. GitHub Actions voert hetzelfde script uit bij elke push en elke pull request.
 - Waarom is het zo gebouwd?
-  - ...
+  - Alle controles staan in `build.ps1` en niet in de workflow. Een rode build kan ik dus op mijn eigen pc naspelen met hetzelfde commando. Bij een fout eindigt het script met exitcode 1, want anders blijft de pijplijn groen terwijl er iets stuk is.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - De controles in het YAML-bestand zelf zetten. Dan kan ik ze niet op mijn pc draaien. Ook Linux viel af: Pester kan enkel commando's nabootsen die bestaan, en de plugins gebruiken Windows-commando's.
 
 > **Feitelijke gegevens**
 >
@@ -89,11 +89,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 4. Configuratie inlezen en valideren
 
 - Wat doet dit onderdeel?
-  - ...
+  - Leest het `.psd1`-bestand in en controleert het. `Test-ConfigDriftConfiguration` toont alle fouten tegelijk, `Get-ConfigDriftConfiguration` geeft de configuratie terug of stopt met een fout.
 - Waarom is het zo gebouwd?
-  - ...
+  - Fouten komen boven voor er iets op een server gebeurt. PowerShell leest een `.psd1` als gegevens, dus er kan geen code uit het bestand uitgevoerd worden. Een sleutel zoals `Registry:HKLM:\SOFTWARE` wordt gesplitst op de eerste dubbele punt, omdat een registerpad er zelf ook een bevat.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - JSON of YAML. Die zijn even leesbaar, maar `.psd1` hoort bij PowerShell en heeft geen omzetting nodig. Ook stoppen bij de eerste fout viel af, want dan moet je het bestand telkens opnieuw controleren.
 
 > **Feitelijke gegevens**
 >
@@ -131,11 +131,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 5. Basis en rollen samenvoegen
 
 - Wat doet dit onderdeel?
-  - ...
+  - Maakt voor één server de lijst met gewenste instellingen: eerst de basis, dan de rollen erbovenop. Bij elke instelling wordt bijgehouden waar ze vandaan komt.
 - Waarom is het zo gebouwd?
-  - ...
+  - De volgorde ligt vast: een rol wint van de basis, en bij twee botsende rollen wint de laatst vermelde. Zo kan je het resultaat aflezen uit het bestand. Botsen twee rollen, dan volgt een waarschuwing, want dat is vaak een vergissing.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Veld per veld samenvoegen. Dan moet je in meerdere blokken kijken om te weten wat er geldt. Nu vervangt een rol de hele instelling. Ook stoppen bij een botsing viel af, want dan blokkeert één conflict de hele scan.
 
 > **Feitelijke gegevens**
 >
@@ -160,11 +160,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 6. Plugins vinden en controleren
 
 - Wat doet dit onderdeel?
-  - ...
+  - Zoekt in de map `Plugins/` welke soorten instellingen er zijn, en controleert of elke plugin de functies `Get`, `Test` en `Set` heeft.
 - Waarom is het zo gebouwd?
-  - ...
+  - De kern leidt de namen af uit de mapnaam en kent geen enkele plugin bij naam. Een nieuw type toevoegen vraagt dus geen wijziging aan de kern. Ontbreekt er een functie, dan mislukt het importeren meteen en niet pas halverwege een scan.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Een vaste lijst met types in de kern. Die moet je bij elk nieuw type aanpassen, en dan is de module niet echt uitbreidbaar.
 
 > **Feitelijke gegevens**
 >
@@ -184,11 +184,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 7. Registerplugin
 
 - Wat doet dit onderdeel?
-  - ...
+  - Leest registerwaarden uit, vergelijkt ze met de configuratie en kan ze rechtzetten. Beperkt tot `HKLM`.
 - Waarom is het zo gebouwd?
-  - ...
+  - Enkel de gevraagde waarden worden gelezen, en in modus Strict ook de andere waarden in dezelfde sleutel. Een leesfout stopt niets, maar komt terug als `Error`. Een registersleutel wordt enkel aangemaakt als ze nog niet bestaat, want ze opnieuw aanmaken met `-Force` wist alle waarden erin.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Ook `HKCU` ondersteunen. Op afstand is dat het profiel van het account waarmee je verbindt, en niet dat van een gebruiker van de server.
 
 > **Feitelijke gegevens**
 >
@@ -215,11 +215,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 8. Vergelijkingsmotor en ernstniveaus
 
 - Wat doet dit onderdeel?
-  - ...
+  - Legt gewenst en werkelijk naast elkaar en geeft per instelling een toestand (`Compliant`, `Drifted`, `Missing`, `Unexpected` of `Error`), een ernst en één zin over het verschil.
 - Waarom is het zo gebouwd?
-  - ...
+  - Er is één motor voor alle plugins, dus de regels staan op één plek en betekenen overal hetzelfde. Een plugin zegt enkel welke velden vergeleken worden. Geeft een server geen antwoord, dan is dat `Error` en niet `Missing`, want geen antwoord bewijst niet dat iets ontbreekt.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Elke plugin zelf laten vergelijken. Dan staan dezelfde regels vier keer in de code en kunnen ze uit elkaar groeien. Ook altijd Strict viel af, want dan verdwijnen de echte problemen tussen de standaardonderdelen van Windows.
 
 > **Feitelijke gegevens**
 >
@@ -244,11 +244,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 9. Scan over meerdere servers
 
 - Wat doet dit onderdeel?
-  - ...
+  - Leest de configuratie, maakt verbinding met alle servers, haalt per type de werkelijke toestand op en laat die vergelijken.
 - Waarom is het zo gebouwd?
-  - ...
+  - Per server is er één sessie die voor alle types hergebruikt wordt. Per type is er één `Invoke-Command` over alle servers tegelijk, met een limiet. Een server die uitstaat, stopt de scan niet: zijn instellingen krijgen `Error`. De sessies worden altijd gesloten, ook na een fout.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - De servers één voor één scannen, want dat wordt traag bij veel servers. Eerst was er ook een versie met een aparte job per server. Die is vervangen door één `Invoke-Command`, waarbij elke server zijn eigen lijst uit een meegestuurde tabel haalt.
 
 > **Feitelijke gegevens**
 >
@@ -279,11 +279,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 10. Rapport en nalevingspercentage
 
 - Wat doet dit onderdeel?
-  - ...
+  - `Get-ConfigDriftReport` start de scan en geeft een rapport terug: aantallen per toestand, per server en per type, het nalevingspercentage en alle bevindingen.
 - Waarom is het zo gebouwd?
-  - ...
+  - Het rapport bestaat uit objecten, zodat je het kan filteren of bewaren als CSV of JSON. `Error` telt niet mee in het percentage, want van die instellingen is niet geweten of ze kloppen. Het aantal staat er wel apart bij. Zijn er enkel fouten, dan blijft het percentage leeg.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - `Error` meetellen als fout. Dan daalt de score omdat een server uitstaat, terwijl die misschien helemaal in orde is.
 
 > **Feitelijke gegevens**
 >
@@ -303,11 +303,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 11. Serviceplugin
 
 - Wat doet dit onderdeel?
-  - ...
+  - Controleert of een service draait en welk opstarttype ze heeft, en kan ze starten, stoppen of het opstarttype wijzigen.
 - Waarom is het zo gebouwd?
-  - ...
+  - Een service die anders staat dan gewenst is `Drifted`, een service die niet bestaat is `Missing`. Het eerste kan de tool herstellen, het tweede niet. Voor deze plugin moest er niets in de kern wijzigen, en dat bewijst dat het plugincontract werkt.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - `Win32_Service` om het opstarttype te lezen. Die zegt `Auto`, terwijl `Set-Service` het woord `Automatic` verwacht. `Get-Service` gebruikt dezelfde woorden als `Set-Service`. Services die van een andere afhangen, worden ook niet mee gestopt, want dat zou meer stilleggen dan gevraagd.
 
 > **Feitelijke gegevens**
 >
@@ -332,11 +332,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 12. Beschermde lijst
 
 - Wat doet dit onderdeel?
-  - ...
+  - Bepaalt welke instellingen nooit gecorrigeerd mogen worden. Ze worden wel gescand en gemeld.
 - Waarom is het zo gebouwd?
-  - ...
+  - De controle gebeurt op één plek voor alle types, dus elke nieuwe plugin krijgt ze vanzelf. De firewallregels van WinRM zijn in de code zelf beschermd. Via die regels bereikt de tool de server: schakelt ze die uit, dan kan ze haar eigen fout niet meer herstellen.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - WinRM enkel in het configuratiebestand beschermen. Eén vergeten regel of tikfout zou dan volstaan om alle servers tegelijk af te sluiten.
 
 > **Feitelijke gegevens**
 >
@@ -353,11 +353,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 13. Firewallplugin
 
 - Wat doet dit onderdeel?
-  - ...
+  - Controleert of firewallregels bestaan en ingeschakeld zijn, en of richting, actie, protocol en poort kloppen. Kan regels aanmaken, aanpassen en uitschakelen.
 - Waarom is het zo gebouwd?
-  - ...
+  - Enkel wat in de configuratie staat, wordt vergeleken. Met enkel een naam telt dus enkel de naam, en of de regel aanstaat. Een ontbrekende regel wordt pas aangemaakt als richting, actie, protocol en poort opgegeven zijn, want anders zou er te veel opengezet worden.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Onverwachte regels verwijderen. Ze worden enkel uitgeschakeld, zodat je een vergissing met één commando kan terugdraaien.
 
 > **Feitelijke gegevens**
 >
@@ -382,11 +382,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 14. Softwareplugin en Chocolatey
 
 - Wat doet dit onderdeel?
-  - ...
+  - Controleert welke programma's geïnstalleerd zijn en in welke versie, en installeert of verwijdert ze met Chocolatey. Ontbreekt Chocolatey op een server, dan wordt het eerst geïnstalleerd.
 - Waarom is het zo gebouwd?
-  - ...
+  - Het register bepaalt of iets aanwezig is, want daar staat ook wat met de hand geïnstalleerd is. Chocolatey bepaalt de versie. De namen verschillen, dus staat de koppeling in de configuratie. Bij het testen op web2 overschreef het installatiescript van Chocolatey een variabele van de functie. Daarom draait het nu afgeschermd.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Enkel Chocolatey gebruiken. Dan blijft software die met de hand geïnstalleerd is onzichtbaar, en dat is net de drift die de tool moet vinden. Enkel het register viel af omdat elk programma zijn versie anders schrijft.
 
 > **Feitelijke gegevens**
 >
@@ -420,11 +420,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 15. Volgorde van de correcties
 
 - Wat doet dit onderdeel?
-  - ...
+  - Bepaalt per server in welke volgorde de afwijkingen rechtgezet worden, op basis van `DependsOn` in de configuratie.
 - Waarom is het zo gebouwd?
-  - ...
+  - Dit gebeurt met het algoritme van Kahn. Wat op niets wacht, komt eerst. Daarna komt wat daarop wachtte. Blijft er iets over, dan wachten instellingen op elkaar: een kring. De melding noemt dan de sleutels in die kring.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Een vaste volgorde per type, bijvoorbeeld altijd eerst software. Afhankelijkheden zitten tussen instellingen en niet tussen types. Een kring automatisch doorbreken viel ook af, want de tool kan niet weten welke afhankelijkheid fout is.
 
 > **Feitelijke gegevens**
 >
@@ -441,11 +441,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 16. Afwijkingen rechtzetten
 
 - Wat doet dit onderdeel?
-  - ...
+  - `Repair-ConfigDrift` zet afwijkingen recht in de juiste volgorde, toont per instelling hoe het afliep en scant daarna opnieuw.
 - Waarom is het zo gebouwd?
-  - ...
+  - Bij `-WhatIf` wordt geen enkele `Set`-functie opgeroepen. De droogloop hangt dus niet af van hoe een plugin geschreven is. Met `-Confirm` komt er enkel een vraag bij ernst High en Critical. Mislukt een correctie, dan gaan de andere door, behalve wat op de mislukte wacht.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - `-WhatIf` gewoon doorgeven aan de plugins. Eén plugin die het vergeet, zou dan toch iets wijzigen.
 
 > **Feitelijke gegevens**
 >
@@ -471,11 +471,11 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 ## 17. Vorige waarde loggen
 
 - Wat doet dit onderdeel?
-  - ...
+  - Schrijft bij elke correctie de vorige en de nieuwe waarde in het log, samen met server, instelling en resultaat. Zo kan je ze met de hand terugdraaien.
 - Waarom is het zo gebouwd?
-  - ...
+  - De waarden staan er als JSON: leesbaar voor een mens, en PowerShell kan ze weer inlezen. Deze regels komen altijd in het log, ook als het minimumniveau hoger staat. Waarden waarvan de naam op een wachtwoord wijst, worden verborgen.
 - Welk alternatief heb ik niet gekozen, en waarom niet?
-  - ...
+  - Een gewone zin zoals "gewijzigd van Test naar Prod". Daaruit weet je het type niet meer, en bij een firewallregel met meerdere velden is het onduidelijk wat er precies stond.
 
 > **Feitelijke gegevens**
 >
@@ -516,31 +516,31 @@ De grijze blokken met "Feitelijke gegevens" zijn opgezocht in de repo en zijn ge
 
 ## DSC, Group Policy en winget
 
-Nog uit te testen en in te vullen.
+In mijn [voorstel](../VOORSTEL.md#overwogen-en-niet-weerhouden) staat waarom ik deze drie tools niet gebruik. Op 2 januari 2027, na het bouwen, heb ik ze op web1 nagekeken om die keuze te toetsen.
 
 ### PowerShell DSC
 
 - Wat heb ik geprobeerd?
-  - ...
+  - Op 2 januari 2027 beschreef ik in DSC twee instellingen voor web1: de service W32Time en de registerwaarde Environment met waarde Prod. Daarna zette ik Environment op web1 op Test en opende ik poort 4444 met een firewallregel die ik nergens beschreven had. Ik liet DSC controleren met `Test-DscConfiguration`, en daarna ConfigDrift met `Config/lab.psd1`.
 - Wat zag ik?
-  - ...
+  - DSC gaf `InDesiredState: False`, met één instelling in orde en één niet. Bij het omzetten naar een MOF-bestand kwam er een foutmelding over een ontbrekend taalbestand, maar het bestand werd wel gemaakt. ConfigDrift meldde Environment als `Drifted` (waarde is 'Test', verwacht 'Prod'), W32Time als `Compliant` en de firewallregel als `Unexpected` met ernst High. In de lijst van `Get-DscResource` op web1 stond niets voor de firewall.
 - Wat miste ik tegenover deze module?
-  - ...
+  - DSC zag de foute registerwaarde, maar meldde de open poort niet: het controleert enkel wat beschreven is. ConfigDrift meldt ze wel, omdat de firewall in `lab.psd1` op Strict staat. Ik moest ook eerst een MOF-bestand maken, en ik kreeg geen ernstniveau. DSC kan met extra modules uitgebreid worden, maar dat heb ik niet geprobeerd.
 
 ### Group Policy
 
 - Wat heb ik geprobeerd?
-  - ...
+  - Op 2 januari 2027 keek ik op web1 na of de server in een domein zit, welk beleid er toegepast is (`gpresult /r /scope computer`) en welke beheertools er zijn. Ik heb zelf geen beleid ingesteld.
 - Wat zag ik?
-  - ...
+  - Web1 zit niet in een domein, maar in de werkgroep WORKGROUP. Er was geen enkel beleid toegepast: het lokale beleid bestaat, maar is leeg. Het bestand `gpedit.msc` staat op de server, maar ik heb niet geprobeerd het te openen. Het commando `Get-GPO` is er niet.
 - Wat miste ik tegenover deze module?
-  - ...
+  - Group Policy centraal verdelen over meerdere servers gaat via een domein, en dat heb ik niet. Zonder domein blijft enkel het lokale beleid over, dat je per server apart instelt. ConfigDrift beheert alle servers vanuit één bestand, ook in een werkgroep, en rapporteert per server wat afwijkt.
 
 ### winget
 
 - Wat heb ik geprobeerd?
-  - ...
+  - Op 2 januari 2027 vroeg ik op web1 (Windows Server 2025, Server Core) via remoting de versie van winget op, en zocht ik het pakket waar winget in zit. Ter vergelijking vroeg ik ook de versie van winget op mijn eigen pc en die van Chocolatey op web1.
 - Wat zag ik?
-  - ...
+  - Op mijn pc antwoordde winget met versie 1.30.320. Op web1 werd `winget` niet herkend als commando. Ook `Get-AppxPackage`, waarmee je zulke pakketten opvraagt, gaf daar een fout (`TypeInitializationException`). Chocolatey werkte op web1 wel, met versie 2.8.0.
 - Wat miste ik tegenover deze module?
-  - ...
+  - Winget was op web1 niet beschikbaar, dus ik kon er zonder extra stappen niets mee installeren. Ik heb niet geprobeerd om het er alsnog op te zetten. Chocolatey werkte wel via remoting. Dat bevestigt de keuze voor Chocolatey uit mijn voorstel.
